@@ -1,0 +1,15 @@
+venue_id,venue_name,exclusion_reason,evidence_source,confidence,review_status
+node/2716231111,B.B. King Blues Club & Grill,permanently_closed,Billboard / NY Times (Closed April 2018; legendary Times Square blues club shuttered),High,verified_excluded
+node/5163777458,Bizarre Bar and Restaurant,permanently_closed,Bushwick Daily (Closed mid-2019; Bushwick queer and performance venue ceased operations),High,verified_excluded
+node/9373115640,The Whiskey Brooklyn,permanently_closed,Time Out NY / Community Reporting (Closed ~2022; Williamsburg bar closed),High,verified_excluded
+way/266170541,James Earl Jones Theatre,misclassified_non_nightlife,"Broadway League / Playbill (Legitimate Broadway performance theatre, not a nightlife venue)",High,verified_excluded
+node/6037057833,Club Lambda BK,permanently_closed,Local LGBTQ+ Press / Social Media (Closed ~2023; Williamsburg/Bushwick queer club shuttered),High,verified_excluded
+way/265357834,Pacha NYC,permanently_closed,"Resident Advisor / NY Times (Closed January 2016; 30,000 sq ft big-room club shuttered)",High,verified_excluded
+node/4825790082,Brooklyn Bazaar,permanently_closed,Brooklyn Vegan / Greenpointers (Closed November 2019; Greenpoint multi-floor space closed),High,verified_excluded
+node/5522692221,Ceremony224,permanently_closed,Boston Hassle / Brooklyn Music Community (Closed ~2019; basement DIY electronic club closed),High,verified_excluded
+node/2838541174,The black flamingo,permanently_closed,Resident Advisor / Eater NY (Closed January 2024; plant-based taqueria & basement club closed),High,verified_excluded
+node/5750354055,Lovers Rock,permanently_closed,BK Reader / Eater NY (Closed late 2024 / early 2025; Crown Heights reggae cocktail bar shuttered),High,verified_excluded
+node/4317415003,TBA Brooklyn,permanently_closed,Resident Advisor (Closed March 2025; 12-year underground electronic music venue ceased operations),High,verified_excluded
+node/6175551619,921 Bar & Grill,misclassified_non_nightlife,Property Records / Commercial Registry (Commercial office space at 921 Fulton St; not a bar/grill),High,verified_excluded
+node/12547817795,Step Up Womens,misclassified_non_nightlife,Non-profit Registry (Women mentorship non-profit organization; not a nightlife venue),High,verified_excluded
+node/5487146971,Ninth Street Espresso,misclassified_non_nightlife,Official Business Site (Daytime coffee shop operating 7am-4pm; zero evening/nightlife operations),High,verified_excluded
