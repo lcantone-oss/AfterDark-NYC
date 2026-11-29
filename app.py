@@ -2130,8 +2130,7 @@ def switch_active_tab(home, find, match, explore, manhattan, brooklyn, queens, s
     elif "app-url" in triggers or not ctx.triggered:
         q = urllib.parse.parse_qs((url_search or "").lstrip("?"))
         if q.get("night", [None])[0]:
-            # The dedicated URL loader will select the venue and navigate.
-            return (dash.no_update,) * 12
+            tab = "your_night"
         elif "spotify_auth" in q and yn_data and yn_data.get("venue_id"):
             tab = "your_night"
         else:
@@ -2163,6 +2162,9 @@ app.clientside_callback(
     function(tab, selection) {
         const url = new URL(window.location.href);
         if (url.searchParams.has('spotify_auth')) return window.dash_clientside.no_update;
+        if (url.searchParams.has('night') && (tab === 'home' || (tab === 'your_night' && (!selection || !selection.venue_id)))) {
+            return window.dash_clientside.no_update;
+        }
         const next = new URL(url.pathname, url.origin);
         if (tab === 'your_night' && selection && selection.venue_id) {
             next.searchParams.set('night', selection.venue_id);
