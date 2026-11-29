@@ -1,0 +1,32 @@
+﻿
+/* Venue photograph disclosure */
+.yn-hero-media-wrap {
+    position: relative !important;
+    overflow: visible !important;
+}
+
+.yn-hero-media-wrap .yn-photo-badge:not(.yn-photo-badge-authentic) {
+    position: static !important;
+    display: block !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    text-align: right !important;
+    color: #92929f !important;
+    font-size: 11px !important;
+    font-weight: 400 !important;
+    padding: 0 !important;
+    margin-top: 8px !important;
+    border-radius: 0 !important;
+}
+
+
+/* Vertically center venue photography on desktop */
+@media (min-width: 1000px) {
+    .yn-hero-card .yn-hero-media-wrap,
+    .yn-hero-card .yn-hero-media-wrap + div {
+        position: relative !important;
+        top: 15px !important;
+    }
+}
+

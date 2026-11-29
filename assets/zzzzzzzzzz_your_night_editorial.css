@@ -1,0 +1,822 @@
+/* AFTERDARK - Your Night Editorial Redesign */
+
+/* Main surfaces */
+
+body .yn-hero-card,
+body .yn-itinerary-card,
+body .yn-look-card,
+body .yn-mix-card,
+body .yn-module-card {
+    background: #17171d !important;
+    border: 1px solid #2c2c35 !important;
+    border-radius: 22px !important;
+    box-shadow: none !important;
+}
+
+/* Cinematic hero */
+
+body .yn-hero-card {
+    position: relative !important;
+    overflow: hidden !important;
+    min-height: 340px !important;
+    padding: 36px !important;
+    background: linear-gradient(
+        110deg,
+        #17171d 30%,
+        #201a2a 100%
+    ) !important;
+}
+
+body .yn-hero-title {
+    color: #f5f5f7 !important;
+    font-size: clamp(30px, 3.2vw, 48px) !important;
+    font-weight: 800 !important;
+    letter-spacing: -1.8px !important;
+    line-height: 1.12 !important;
+    margin: 12px 0 18px !important;
+}
+
+body .yn-hero-eyebrow {
+    color: #b9ff59 !important;
+    font-size: 11px !important;
+    font-weight: 750 !important;
+    letter-spacing: 2px !important;
+}
+
+body .yn-hero-meta {
+    color: #b1b1bd !important;
+    line-height: 1.6 !important;
+}
+
+body .yn-hero-budget {
+    margin-top: 18px !important;
+}
+
+body .yn-hero-media-wrap,
+body .yn-hero-artwork {
+    border-radius: 16px !important;
+    border: none !important;
+    overflow: hidden !important;
+}
+
+body .yn-hero-artwork {
+    background:
+        linear-gradient(0deg, rgba(0,0,0,.85), rgba(0,0,0,.08)),
+        url('/assets/vibes/surprise.jpg') center / cover no-repeat !important;
+}
+
+body .yn-hero-artwork-icon {
+    display: none !important;
+}
+
+body .yn-hero-artwork-label {
+    color: #ffffff !important;
+    font-size: 12px !important;
+    letter-spacing: 2px !important;
+}
+
+body .yn-hero-photo {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+}
+
+/* Section typography */
+
+body .yn-itinerary-heading {
+    font-size: clamp(24px, 2.2vw, 32px) !important;
+    font-weight: 750 !important;
+    letter-spacing: -1px !important;
+    color: #f5f5f7 !important;
+    margin-bottom: 8px !important;
+}
+
+body .yn-itinerary-card,
+body .yn-look-card,
+body .yn-mix-card {
+    padding: 28px !important;
+    margin-bottom: 22px !important;
+}
+
+/* Timeline */
+
+body .yn-timeline-marker {
+    background: #25252e !important;
+    border: 1px solid #3b3b48 !important;
+}
+
+body .yn-timeline-step:not(:last-child)::before {
+    background: #393943 !important;
+}
+
+body .yn-timeline-time {
+    color: #b58aff !important;
+    font-weight: 700 !important;
+}
+
+body .yn-timeline-title {
+    color: #f5f5f7 !important;
+    font-size: 17px !important;
+    font-weight: 650 !important;
+}
+
+body .yn-timeline-desc {
+    color: #a5a5b0 !important;
+    line-height: 1.6 !important;
+}
+
+body .yn-timeline-step {
+    padding-bottom: 22px !important;
+}
+
+body .yn-timeline-step-final .yn-timeline-marker {
+    background: #26341d !important;
+    border-color: #b9ff59 !important;
+}
+
+body .yn-timeline-step-final .yn-timeline-title,
+body .yn-timeline-step-final .yn-timeline-time {
+    color: #b9ff59 !important;
+}
+
+body .yn-itinerary-notes {
+    border-color: #303039 !important;
+    color: #92929f !important;
+}
+
+/* Outfit selector */
+
+body .yn-look-style-pills {
+    display: inline-flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 4px !important;
+    padding: 4px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    background: #222229 !important;
+    border: 1px solid #33333c !important;
+    border-radius: 12px !important;
+}
+
+body .yn-look-style-pills label {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 8px !important;
+    padding: 11px 16px !important;
+    margin: 0 !important;
+    color: #b1b1bd !important;
+    cursor: pointer !important;
+}
+
+body .yn-look-style-pills label:has(input:checked) {
+    background: #884ce8 !important;
+    color: white !important;
+    box-shadow: none !important;
+}
+
+body .yn-look-illustration {
+    background: #202027 !important;
+    border: 1px solid #303039 !important;
+    border-radius: 14px !important;
+    transition: background .2s ease, border-color .2s ease !important;
+}
+
+body .yn-look-item-card:hover .yn-look-illustration {
+    background: #29252f !important;
+    border-color: #8052b9 !important;
+}
+
+body .yn-look-item-title {
+    font-size: 16px !important;
+    font-weight: 700 !important;
+}
+
+body .yn-look-item-desc {
+    color: #a5a5b0 !important;
+    line-height: 1.5 !important;
+}
+
+body .yn-look-tags-row .vibe-tag-pill {
+    background: #25252d !important;
+    border: 1px solid #35353e !important;
+    color: #d1d1da !important;
+}
+
+body .yn-look-tip-footer {
+    border-color: #303039 !important;
+}
+
+/* AfterDark Mix */
+
+body .yn-mix-title-text {
+    color: #f5f5f7 !important;
+    font-size: 20px !important;
+    font-weight: 700 !important;
+    letter-spacing: -.5px !important;
+}
+
+body .yn-mix-tracklist {
+    margin-top: 16px !important;
+    background: #111116 !important;
+    border: 1px solid #292932 !important;
+    border-radius: 14px !important;
+    scrollbar-width: thin !important;
+    scrollbar-color: #454550 transparent !important;
+}
+
+body .yn-mix-track-row {
+    border-bottom: 1px solid #25252d !important;
+    transition: background .18s ease !important;
+}
+
+body .yn-mix-track-row:hover {
+    background: #23232b !important;
+}
+
+body .yn-mix-track-num {
+    color: #858590 !important;
+}
+
+body .yn-mix-track-title {
+    color: #f5f5f7 !important;
+    font-weight: 650 !important;
+}
+
+body .yn-mix-track-artist {
+    color: #9999a5 !important;
+}
+
+body .yn-mix-phase-pill {
+    background: #292333 !important;
+    border: 1px solid #40334f !important;
+    color: #c4a1ff !important;
+}
+
+body .btn-spotify {
+    background: #1ed760 !important;
+    color: #080808 !important;
+    border: none !important;
+    border-radius: 10px !important;
+    font-weight: 700 !important;
+    box-shadow: none !important;
+}
+
+body .btn-spotify:hover {
+    background: #36e676 !important;
+}
+
+/* Bottom modules */
+
+body .yn-modules-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    gap: 16px !important;
+    margin-bottom: 0 !important;
+    padding-bottom: 40px !important;
+}
+
+body .yn-modules-grid .yn-module-card {
+    background: #15151b !important;
+    border: 1px solid #282832 !important;
+    border-radius: 18px !important;
+    min-width: 0 !important;
+    height: auto !important;
+    padding: 16px 18px !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    transition: border-color .2s ease, background .2s ease !important;
+}
+
+body .yn-modules-grid .yn-module-card:hover {
+    border-color: #3b3749 !important;
+}
+
+body .yn-module-title {
+    font-size: 18px !important;
+    font-weight: 700 !important;
+    letter-spacing: -.4px !important;
+    color: #f5f5f7 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    margin: 0 !important;
+}
+
+body .yn-module-icon {
+    width: 18px !important;
+    height: 18px !important;
+    color: #a855f7 !important;
+    flex-shrink: 0 !important;
+}
+
+body .yn-module-body {
+    color: #a5a5b2 !important;
+    font-size: 13.5px !important;
+    line-height: 1.55 !important;
+    margin: 0 !important;
+}
+
+/* Before You Go - Prominent Price Box */
+.yn-price-standalone-box {
+    background: #1c1c24 !important;
+    border: 1px solid #2c2c38 !important;
+    border-radius: 12px !important;
+    padding: 12px 14px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 3px !important;
+}
+
+.yn-price-standalone-label {
+    font-size: 10px !important;
+    font-weight: 750 !important;
+    letter-spacing: 1.2px !important;
+    color: #9e9ea9 !important;
+    text-transform: uppercase !important;
+}
+
+.yn-price-standalone-val {
+    font-size: 24px !important;
+    font-weight: 800 !important;
+    letter-spacing: -.5px !important;
+    color: #b9ff59 !important;
+    line-height: 1.15 !important;
+}
+
+.yn-price-standalone-val.yn-price-standalone-muted {
+    font-size: 18px !important;
+    color: #838392 !important;
+}
+
+.yn-price-standalone-sub {
+    font-size: 11px !important;
+    color: #90909d !important;
+    line-height: 1.35 !important;
+}
+
+/* Getting There - Address & Directions */
+.yn-venue-address-block {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 4px !important;
+}
+
+.yn-venue-name-bold {
+    font-size: 14.5px !important;
+    font-weight: 700 !important;
+    color: #eeeeef !important;
+    line-height: 1.3 !important;
+}
+
+.yn-venue-address-line {
+    font-size: 12.5px !important;
+    color: #9e9ea9 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    line-height: 1.4 !important;
+}
+
+.yn-address-pin-icon {
+    width: 14px !important;
+    height: 14px !important;
+    color: #a855f7 !important;
+    flex-shrink: 0 !important;
+}
+
+.yn-directions-actions {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+}
+
+.yn-directions-actions .btn-direction {
+    width: 100% !important;
+    box-sizing: border-box !important;
+    text-align: center !important;
+    padding: 9px 12px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    border-radius: 9px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 7px !important;
+    text-decoration: none !important;
+}
+
+.yn-directions-actions .btn-transit {
+    background: #6b21a8 !important;
+    color: #ffffff !important;
+    border: 1px solid #8b34d7 !important;
+}
+
+.yn-directions-actions .btn-transit:hover {
+    background: #7e29c6 !important;
+}
+
+.yn-directions-actions .btn-driving {
+    background: #22222b !important;
+    color: #e5e5eb !important;
+    border: 1px solid #363644 !important;
+}
+
+.yn-directions-actions .btn-driving:hover {
+    background: #2a2a36 !important;
+}
+
+.yn-inline-location-box {
+    margin-top: auto !important;
+    background: #1b1b22 !important;
+    border: 1px solid #2a2a35 !important;
+    border-radius: 11px !important;
+    padding: 10px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 7px !important;
+}
+
+.yn-start-location-indicator {
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    color: #8c8c99 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+.yn-inline-location-inputs {
+    display: flex !important;
+    gap: 6px !important;
+}
+
+.yn-inline-addr-input {
+    flex: 1 !important;
+    min-width: 0 !important;
+    background: #111116 !important;
+    border: 1px solid #33333f !important;
+    border-radius: 8px !important;
+    color: #f1f1f4 !important;
+    font-size: 12px !important;
+    padding: 6px 9px !important;
+    outline: none !important;
+}
+
+.yn-inline-addr-input:focus {
+    border-color: #8b34d7 !important;
+}
+
+.yn-inline-set-btn {
+    background: #272733 !important;
+    border: 1px solid #3d3d4e !important;
+    border-radius: 8px !important;
+    color: #e0e0ea !important;
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+    padding: 6px 10px !important;
+    cursor: pointer !important;
+    white-space: nowrap !important;
+    transition: background .15s ease, border-color .15s ease !important;
+}
+
+.yn-inline-set-btn:hover {
+    background: #343444 !important;
+    border-color: #55556b !important;
+    color: #ffffff !important;
+}
+
+.yn-departing-from-line {
+    font-size: 12px !important;
+    color: #90909d !important;
+    line-height: 1.35 !important;
+    margin: 2px 0 0 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+/* Getting There & Share Your Night - Shared Desktop + Mobile Centering */
+.yn-card-getting-there .yn-module-title,
+.yn-card-share-night .yn-module-title {
+    justify-content: center !important;
+    text-align: center !important;
+    width: 100% !important;
+}
+
+.yn-card-getting-there .yn-venue-address-block {
+    align-items: center !important;
+    text-align: center !important;
+    width: 100% !important;
+}
+
+.yn-card-getting-there .yn-venue-address-line {
+    justify-content: center !important;
+    text-align: center !important;
+}
+
+.yn-card-getting-there .yn-departing-from-line,
+.yn-card-share-night .yn-share-body {
+    text-align: center !important;
+    width: 100% !important;
+}
+
+/* Share Your Night - Actions Layout */
+.yn-card-share-night .ad-share-actions.yn-share-actions-layout {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    gap: 8px !important;
+    margin: 2px 0 0 !important;
+}
+
+.btn-share-primary {
+    background: #6b21a8 !important;
+    border: 1px solid #8b34d7 !important;
+    border-radius: 10px !important;
+    color: #ffffff !important;
+    font-size: 13.5px !important;
+    font-weight: 700 !important;
+    padding: 10px 14px !important;
+    margin: 0 !important;
+    cursor: pointer !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    transition: background .18s ease, border-color .18s ease !important;
+}
+
+.btn-share-primary:hover {
+    background: #7e29c6 !important;
+    border-color: #9d46ec !important;
+}
+
+.yn-share-secondary-row {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    width: 100% !important;
+}
+
+.btn-share-secondary {
+    width: 100% !important;
+    background: #1f1f27 !important;
+    border: 1px solid #33333f !important;
+    border-radius: 9px !important;
+    color: #d1d1dc !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    padding: 8px 10px !important;
+    margin: 0 !important;
+    cursor: pointer !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    box-sizing: border-box !important;
+    transition: background .18s ease, border-color .18s ease !important;
+}
+
+.btn-share-secondary:hover {
+    background: #2a2a35 !important;
+    border-color: #494958 !important;
+    color: #ffffff !important;
+}
+
+/* Hide missing 404 share icon spans so button labels center symmetrically */
+.btn-share-primary .ad-icon-white,
+.btn-share-secondary .ad-icon-subtle {
+    display: none !important;
+}
+
+.yn-card-share-night .ad-share-status,
+.ad-share-status {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box;
+    text-align: center;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    margin: 8px 0 0 !important;
+    font-size: 12px;
+    color: #b9ff59 !important;
+    min-height: 18px !important;
+    line-height: 1.4 !important;
+}
+
+/* Smooth non-destructive loading transition for venue switching */
+#page-your-night-container.yn-container-loading {
+    position: relative;
+    min-height: 360px;
+}
+
+#page-your-night-container.yn-container-loading::after {
+    content: "Loading your night...";
+    position: fixed;
+    top: 42%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #17171f;
+    border: 1px solid #383249;
+    color: #c4a1ff;
+    font-size: 13px;
+    font-weight: 650;
+    padding: 10px 18px;
+    border-radius: 999px;
+    z-index: 50;
+    pointer-events: none;
+}
+
+#your-night-content.yn-is-loading {
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+/* Branded Spotify OAuth Transition Overlay (prevents homepage flash) */
+html.ad-spotify-returning body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: #0d0d12;
+    z-index: 99990;
+}
+
+html.ad-spotify-returning body::after {
+    content: "Connecting to Spotify...";
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #f5f5f7;
+    font-family: "Plus Jakarta Sans", sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 48px 24px 16px;
+    border-radius: 16px;
+    background: #17171f;
+    border: 1px solid #2b2b36;
+    z-index: 99991;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+
+html.ad-spotify-returning #app-shell::after {
+    content: "";
+    position: fixed;
+    top: calc(50% - 22px);
+    left: 50%;
+    width: 24px;
+    height: 24px;
+    margin-left: -12px;
+    border: 2.5px solid rgba(30, 215, 96, 0.22);
+    border-top-color: #1ed760;
+    border-radius: 50%;
+    animation: adSpotifySpin 0.75s linear infinite;
+    z-index: 99992;
+}
+
+@keyframes adSpotifySpin {
+    to { transform: rotate(360deg); }
+}
+
+body .yn-change-btn:hover {
+    background: #303039 !important;
+}
+
+/* Mobile */
+
+@media (max-width: 768px) {
+    body .yn-hero-card {
+        padding: 20px !important;
+        min-height: 0 !important;
+    }
+
+    body .yn-hero-title {
+        font-size: 30px !important;
+        letter-spacing: -1px !important;
+    }
+
+    body .yn-itinerary-card,
+    body .yn-look-card,
+    body .yn-mix-card {
+        padding: 18px !important;
+    }
+
+    body .yn-look-style-pills label {
+        padding: 10px 12px !important;
+    }
+
+    body .yn-itinerary-header,
+    body .yn-mix-header {
+        flex-wrap: wrap !important;
+        gap: 14px !important;
+    }
+}
+
+
+
+/* YOUR NIGHT - FINAL EDITORIAL REFINEMENTS */
+
+.yn-hero-intro {
+    font-size: 18px !important;
+    font-weight: 500 !important;
+    color: #a5a5b0 !important;
+    margin: 18px 0 5px !important;
+}
+
+.yn-hero-card .yn-hero-title {
+    font-size: clamp(36px, 4.2vw, 64px) !important;
+    font-weight: 800 !important;
+    letter-spacing: -2.5px !important;
+    line-height: 1.08 !important;
+    color: #f5f5f7 !important;
+    margin: 0 0 22px !important;
+    overflow-wrap: anywhere !important;
+}
+
+.yn-hero-card .yn-hero-artwork {
+    position: relative !important;
+}
+
+.yn-representative-label {
+    position: absolute !important;
+    bottom: 14px !important;
+    right: 14px !important;
+    font-size: 10px !important;
+    font-weight: 500 !important;
+    letter-spacing: .2px !important;
+    color: #d5d5df !important;
+    background: rgba(0,0,0,.65) !important;
+    border-radius: 6px !important;
+    padding: 5px 9px !important;
+}
+
+.yn-modules-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    gap: 18px !important;
+}
+
+.yn-modules-grid .yn-module-card {
+    min-width: 0 !important;
+    height: auto !important;
+    grid-column: auto !important;
+    padding: 24px !important;
+    box-sizing: border-box !important;
+}
+
+.yn-modules-grid .yn-module-title {
+    font-size: 21px !important;
+    line-height: 1.2 !important;
+    letter-spacing: -.6px !important;
+}
+
+.yn-modules-grid .yn-upcoming-badge {
+    white-space: normal !important;
+    max-width: 100% !important;
+}
+
+@media (max-width: 1000px) {
+    .yn-modules-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .yn-hero-card .yn-hero-title {
+        font-size: 38px !important;
+        letter-spacing: -1.5px !important;
+    }
+
+    .yn-hero-intro {
+        font-size: 15px !important;
+    }
+
+    .yn-modules-grid .yn-module-card {
+        padding: 18px !important;
+    }
+}
+
+/* Your Night - Bottom breathing room */
+.yn-modules-grid {
+    margin-bottom: 0 !important;
+    padding-bottom: 48px !important;
+}
+
+@media (max-width: 768px) {
+    .yn-modules-grid {
+        padding-bottom: 32px !important;
+    }
+}
+
+

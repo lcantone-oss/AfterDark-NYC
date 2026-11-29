@@ -1,0 +1,52 @@
+/* AfterDark editorial palette — replaces previous palette patch */
+:root {
+ --bg-black:#0D0D12; --bg-card:#18181F; --bg-card-subtle:#202027;
+ --bg-sidebar:#18181F; --bg-input:#222229;
+ --border-subtle:#303038; --border-bright:#55555F;
+ --purple-primary:#8950E8; --purple-glow:rgba(137,80,232,.18);
+ --text-main:#F5F5F7; --text-muted:#A1A1AA; --text-dim:#85858F;
+ --dropdown-bg:#222229; --dropdown-border:#383840; --dropdown-placeholder:#A1A1AA;
+ --Dash-Fill-Inverse-Strong:#222229; --Dash-Fill-Inverse-strong:#222229;
+ --Dash-Stroke-Strong:#383840; --Dash-Text-Weak:#A1A1AA;
+ --Dash-Text-Disabled:#85858F; --Dash-Fill-Disabled:#292930;
+ --Dash-Fill-Interactive-Strong:#8950E8; --Dash-Fill-Interactive-Weak:#34303E;
+}
+body,.app-shell {background:#0D0D12!important;}
+.app-shell .top-navbar,.app-shell .sidebar-dock {background:#18181F!important;border-color:#303038!important;box-shadow:none!important;}
+.app-shell .brand-title {background:none!important;color:#F5F5F7!important;-webkit-text-fill-color:#F5F5F7!important;}
+.app-shell .brand-subtitle,.app-shell .nav-actions {display:none!important;}
+.app-shell .dock-item:not(.active) {color:#A1A1AA!important;box-shadow:none!important;}
+.app-shell .dock-item.active {box-shadow:none!important;}
+#page-recs-container .recs-hero-card {background:transparent!important;border:0!important;box-shadow:none!important;width:100%;max-width:none;margin:0 0 16px;padding:18px 0!important;}
+#page-recs-container .page-header-title {font-size:clamp(30px,3.4vw,52px);letter-spacing:-.045em;line-height:1.1;}
+#page-recs-container .brand-accent-text {color:#F5F5F7!important;text-shadow:none!important;}
+#page-recs-container .recs-questionnaire-card {width:100%;max-width:none;margin:0 0 20px;background:#18181F!important;border:1px solid #303038!important;box-shadow:none!important;}
+#page-recs-container :is(.plan-night-card,.plan-night-option,.plan-night-status-banner,.recs-results-header,.map-card,.rec-card,.rec-expand-panel,.rec-more-details-body) {background:#18181F!important;border-color:#303038!important;box-shadow:none!important;}
+#page-recs-container .rec-card:hover {border-color:#666670!important;}
+#page-recs-container .rec-card.card-highlighted {border-color:#B4F65C!important;box-shadow:0 0 0 1px #B4F65C!important;}
+#page-recs-container :is(.recs-question-subtitle,.page-header-subtitle,.recs-budget-helper,.recs-results-subtitle,.recs-queue-budget-note,.rec-location,.rec-desc,.rec-budget-label,.plan-night-option-desc,.card-subtitle) {color:#A1A1AA!important;}
+#page-recs-container .recs-question-title {font-size:18px;font-weight:750;}
+#page-recs-container :is(.dash-dropdown,.Select-control,.dash-dropdown-content,.Select-menu-outer,.recs-compact-search-input,.recs-search-input-wrap,.plan-night-input) {background:#222229!important;border-color:#383840!important;color:#F5F5F7!important;box-shadow:none!important;}
+#page-recs-container :is(.dash-dropdown-value,.Select-value-label) {color:#F5F5F7!important;}
+#page-recs-container :is(.dash-dropdown,.Select-control,.recs-compact-search-input,.plan-night-input):focus-within {border-color:#8950E8!important;}
+#page-recs-container #recs-optional-preferences label:not(:has(input:checked)) {background:#222229!important;border-color:#383840!important;box-shadow:none!important;}
+#page-recs-container #recs-optional-preferences label:has(input:checked) {background:#242D1C!important;border-color:#B4F65C!important;color:#B4F65C!important;}
+#page-recs-container .tag-chip-icon:not(.tag-chip-icon-lgbtq) {color:#A1A1AA!important;}
+#page-recs-container #recs-optional-preferences label:has(input:checked) .tag-chip-icon:not(.tag-chip-icon-lgbtq) {color:#B4F65C!important;}
+#page-recs-container :is(.btn-clear-tags,.recs-advanced-summary,.rec-budget-amount) {color:#D4D4D8!important;text-shadow:none!important;}
+#page-recs-container :is(.btn-find-my-night,.btn-make-my-night) {background:#8950E8!important;border:1px solid #8950E8!important;border-radius:12px!important;box-shadow:none!important;color:white!important;}
+#page-recs-container :is(.btn-find-my-night,.btn-make-my-night):hover {background:#7740D5!important;transform:none!important;}
+#page-recs-container :is(.btn-neon,.btn-surprise-reroll,.rec-summary-btn,.btn-clear-location) {background:#27272F!important;border-color:#41414B!important;box-shadow:none!important;color:#F5F5F7!important;}
+#page-recs-container :is(.rec-rank-badge,.vibe-tag-pill,.plan-night-badge) {background:#292930!important;border-color:#41414B!important;color:#D4D4D8!important;box-shadow:none!important;}
+#page-recs-container .rec-matched-tag-pill {color:#B4F65C!important;}
+#page-recs-container .vibe-cards-grid label:not(:has(input:checked)) {border-color:#303038!important;background:#18181F!important;}
+#page-recs-container .vibe-cards-grid label:has(input:checked) {border-color:#B4F65C!important;background:#18181F!important;}
+@media(max-width:767px){
+ #page-recs-container .recs-questionnaire-card {padding:14px!important;}
+ #page-recs-container .recs-hero-card {padding:12px 0!important;}
+ #page-recs-container .recs-borough-budget-row,#page-recs-container .plan-night-options-row {display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:14px!important;}
+ #page-recs-container .plan-night-input-group {flex-wrap:wrap!important;}
+ #page-recs-container .plan-night-input {min-width:0!important;}
+ #page-recs-container .vibe-card-desc {font-size:11px!important;}
+ #page-recs-container .btn-find-my-night {width:100%!important;}
+}

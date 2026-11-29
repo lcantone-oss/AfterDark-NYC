@@ -1,0 +1,36 @@
+﻿/* Premium vibe card interactions */
+
+body .vibe-cards-grid label {
+    cursor: pointer;
+    transition: transform 220ms ease,
+                box-shadow 220ms ease,
+                border-color 220ms ease,
+                filter 220ms ease !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+
+    body .vibe-cards-grid label:hover {
+        transform: translateY(-3px) !important;
+        filter: brightness(1.12);
+        border-color: #A78BFA !important;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.35) !important;
+        z-index: 2;
+    }
+
+    body .vibe-cards-grid label:has(input:checked):hover {
+        border-color: #B4FF39 !important;
+        box-shadow: 0 6px 20px rgba(180,255,57,0.10) !important;
+    }
+}
+
+body .vibe-cards-grid label:active {
+    transform: scale(0.985) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body .vibe-cards-grid label {
+        transition: none !important;
+        transform: none !important;
+    }
+}

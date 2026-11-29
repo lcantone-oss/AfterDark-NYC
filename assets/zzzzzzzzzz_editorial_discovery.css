@@ -1,0 +1,287 @@
+﻿/* AFTERDARK — Editorial Discovery Layout */
+
+.plan-night-card {
+    background: #17171d !important;
+    border: 1px solid #2b2b34 !important;
+    border-radius: 16px !important;
+    padding: 18px 22px !important;
+    margin-bottom: 36px !important;
+    box-shadow: none !important;
+}
+
+.plan-night-title {
+    font-size: 19px !important;
+    font-weight: 650 !important;
+    letter-spacing: -0.5px !important;
+    text-transform: none !important;
+}
+
+.plan-night-badge {
+    display: none !important;
+}
+
+.plan-night-header {
+    margin-bottom: 12px !important;
+}
+
+.plan-night-options-row {
+    display: grid !important;
+    grid-template-columns: 1fr 2fr !important;
+    gap: 14px !important;
+}
+
+.plan-night-option {
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+.plan-night-option-header {
+    display: none !important;
+}
+
+.plan-night-option-desc {
+    font-size: 11px !important;
+    color: #9999a5 !important;
+    margin: 0 0 8px !important;
+    line-height: 1.4 !important;
+}
+
+#plan-night-use-geo-btn,
+#plan-night-set-addr-btn {
+    background: #292931 !important;
+    border: 1px solid #383842 !important;
+    border-radius: 10px !important;
+    min-height: 42px !important;
+    box-shadow: none !important;
+}
+
+.plan-night-input {
+    min-height: 42px !important;
+    border-radius: 10px !important;
+    background: #202027 !important;
+}
+
+.plan-night-status-banner {
+    background: transparent !important;
+    border: none !important;
+    padding: 8px 0 0 !important;
+    margin: 6px 0 0 !important;
+    font-size: 12px !important;
+    opacity: .8;
+}
+
+/* Editorial results heading */
+
+#recs-results-header {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 0 22px !important;
+    margin: 0 !important;
+}
+
+.recs-results-title {
+    font-size: clamp(32px, 3.4vw, 52px) !important;
+    font-weight: 800 !important;
+    letter-spacing: -2px !important;
+    line-height: 1.1 !important;
+    color: #f5f5f7 !important;
+    margin-bottom: 10px !important;
+}
+
+.recs-results-subtitle {
+    font-size: 16px !important;
+    color: #a5a5b0 !important;
+}
+
+.recs-queue-budget-note {
+    font-size: 11px !important;
+    color: #858590 !important;
+    margin-top: 10px !important;
+}
+
+/* Discovery layout */
+
+.recs-split-layout {
+    align-items: start !important;
+    gap: 24px !important;
+}
+
+.recs-split-layout > div {
+    min-width: 0 !important;
+}
+
+.recs-split-layout .map-card {
+    border-radius: 18px !important;
+    border: 1px solid #2c2c35 !important;
+    background: #17171d !important;
+    box-shadow: none !important;
+}
+
+.map-header {
+    padding: 18px !important;
+}
+
+.map-header .card-title {
+    font-size: 20px !important;
+    letter-spacing: -.6px !important;
+}
+
+#recs-cards-container {
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    gap: 18px !important;
+    padding: 2px !important;
+}
+
+.rec-location {
+    color: #a5a5b0 !important;
+}
+
+.rec-vibes-row .vibe-tag-pill {
+    background: #25252d !important;
+    border: 1px solid #35353e !important;
+    color: #d1d1da !important;
+    border-radius: 20px !important;
+    font-size: 11px !important;
+}
+
+/* Primary action */
+
+#recs-btn-find-night {
+    background: #884ce8 !important;
+    border: none !important;
+    border-radius: 12px !important;
+    box-shadow: none !important;
+    transition: background .2s ease, box-shadow .2s ease !important;
+}
+
+#recs-btn-find-night:hover {
+    background: #9b64f4 !important;
+    box-shadow: 0 6px 24px rgba(136,76,232,.22) !important;
+}
+
+@media (min-width: 1100px) {
+    .recs-split-layout .map-card {
+        position: sticky !important;
+        top: 20px !important;
+        align-self: start !important;
+    }
+
+    #recs-map {
+        height: min(660px, 65vh) !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .plan-night-options-row {
+        grid-template-columns: 1fr !important;
+    }
+
+    .plan-night-card {
+        padding: 16px !important;
+    }
+
+    .recs-split-layout .map-card {
+        position: static !important;
+    }
+
+    .recs-results-title {
+        letter-spacing: -1px !important;
+    }
+}
+
+
+/* Editorial layout spacing refinement */
+
+#recs-results-header.recs-results-header {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 8px 4px 24px !important;
+    margin: 0 0 12px !important;
+}
+
+#recs-results-header .recs-results-title {
+    font-size: clamp(30px, 3vw, 44px) !important;
+    line-height: 1.15 !important;
+    letter-spacing: -1.8px !important;
+    margin: 0 0 10px !important;
+}
+
+#recs-results-header .recs-results-subtitle {
+    font-size: 15px !important;
+    line-height: 1.5 !important;
+    margin-bottom: 8px !important;
+}
+
+#recs-results-header .recs-queue-budget-note {
+    font-size: 12px !important;
+    line-height: 1.5 !important;
+    margin-top: 8px !important;
+}
+
+#recs-cards-container {
+    gap: 20px !important;
+    padding: 3px !important;
+    margin-top: 8px !important;
+}
+
+.recs-split-layout {
+    gap: 28px !important;
+}
+
+@media (min-width: 1100px) {
+    #recs-map {
+        height: 700px !important;
+        min-height: 700px !important;
+    }
+}
+
+@media (max-width: 768px) {
+    #recs-map {
+        height: 380px !important;
+        min-height: 380px !important;
+    }
+
+    #recs-results-header.recs-results-header {
+        padding: 8px 4px 16px !important;
+    }
+}
+
+
+/* AFTERDARK — Premium Ranking Badges */
+
+#recs-cards-container .rec-rank-badge {
+    background: #292930 !important;
+    color: #b9b9c4 !important;
+    border: 1px solid #3a3a44 !important;
+    border-radius: 6px !important;
+    padding: 5px 10px !important;
+    font-size: 11px !important;
+    font-weight: 750 !important;
+    letter-spacing: .6px !important;
+    box-shadow: none !important;
+}
+
+/* Number one recommendation */
+
+#recs-cards-container .rec-rank-badge.rank-1 {
+    background: #baff55 !important;
+    color: #15151b !important;
+    border-color: #baff55 !important;
+}
+
+/* Second and third recommendations */
+
+#recs-cards-container .rec-rank-badge.rank-2,
+#recs-cards-container .rec-rank-badge.rank-3 {
+    background: #884ce8 !important;
+    color: #ffffff !important;
+    border-color: #884ce8 !important;
+}
+

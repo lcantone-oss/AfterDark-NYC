@@ -72,8 +72,26 @@ __pycache__/
 venv/
 
 # Backups
+backups/
+restore_prepatch/
+home-photo-backup-*/
+wardrobe_backup_*/
+data/processed/backup_pre_queens/
 *.bak*
+*.backup-*
 *.pwa-backup-*
+app.py.*-backup-*
+data_loader.py.*-backup-*
+spotify_service.py.*-backup-*
+venue_image_service.py.*-backup-*
+
+# One-off patch, repair, and debugging scripts
+editorial_patch.py
+patch_afterdark_cards.py
+repair_*.py
+install_afterdark_*.py
+upgrade_afterdark_card.py
+fix_afterdark_*.py
 
 # Research caches
 data/enrichment/*cache*.json
@@ -84,3 +102,8 @@ data/enrichment/*cache*.json
 
 # Exclude research progress
 data/enrichment/phase8d_progress.json
+
+.env
+.env.*
+
+!.env.example

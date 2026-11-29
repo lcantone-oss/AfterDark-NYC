@@ -1,0 +1,3 @@
+.yn-look-card img.yn-look-img {display:block!important;width:100%!important;height:auto!important;aspect-ratio:4/3!important;max-height:none!important;object-fit:contain!important;filter:none!important;margin:0!important;}
+.yn-look-card .yn-look-illustration:has(img.yn-look-img) {height:auto!important;min-height:0!important;aspect-ratio:4/3!important;overflow:hidden!important;padding:0!important;margin:0 0 12px!important;}
+.yn-look-card .yn-look-item-title {margin-top:0!important;}

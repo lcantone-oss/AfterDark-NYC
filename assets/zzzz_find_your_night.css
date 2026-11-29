@@ -1,0 +1,191 @@
+﻿/* AFTERDARK - PHOTOGRAPHIC VIBE CARDS */
+
+.vibe-cards-grid label {
+    position: relative !important;
+    padding: 0 !important;
+    min-height: 200px !important;
+    height: auto !important;
+    border: 1px solid #34343D !important;
+    border-radius: 16px !important;
+    background: #18181F !important;
+    overflow: hidden !important;
+    box-shadow: none !important;
+}
+
+.vibe-cards-grid label .vibe-card-inner {
+    width: 100% !important;
+    min-height: 200px !important;
+    padding: 22px !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-end !important;
+    align-items: flex-start !important;
+    background-size: cover !important;
+    background-position: center !important;
+    text-align: left !important;
+}
+
+.vibe-cards-grid label:nth-of-type(1) .vibe-card-inner {
+    background-image: linear-gradient(transparent, rgba(0,0,0,.9)), url('/assets/home/club.jpg') !important;
+}
+
+.vibe-cards-grid label:nth-of-type(2) .vibe-card-inner {
+    background-image: linear-gradient(transparent, rgba(0,0,0,.9)), url('/assets/home/bar.jpg') !important;
+}
+
+.vibe-cards-grid label:nth-of-type(3) .vibe-card-inner {
+    background-image: linear-gradient(transparent, rgba(0,0,0,.9)), url('/assets/home/bar.jpg') !important;
+}
+
+.vibe-cards-grid label:nth-of-type(4) .vibe-card-inner {
+    background-image: linear-gradient(transparent, rgba(0,0,0,.9)), url('/assets/home/club.jpg') !important;
+}
+
+.vibe-cards-grid label:nth-of-type(5) .vibe-card-inner {
+    background-image: linear-gradient(transparent, rgba(0,0,0,.9)), url('/assets/home/manhattan.jpg') !important;
+}
+
+.vibe-cards-grid label:nth-of-type(6) .vibe-card-inner {
+    background-image: linear-gradient(transparent, rgba(0,0,0,.9)), url('/assets/home/hero.jpg') !important;
+}
+
+.vibe-cards-grid label .vibe-card-icon {
+    display: none !important;
+}
+
+.vibe-cards-grid label .vibe-card-header {
+    display: flex !important;
+    justify-content: flex-start !important;
+    align-items: flex-start !important;
+}
+
+.vibe-cards-grid label .vibe-card-name {
+    font-size: 24px !important;
+    font-weight: 750 !important;
+    color: #FFFFFF !important;
+}
+
+.vibe-cards-grid label .vibe-card-desc {
+    color: #DDDDDD !important;
+    text-align: left !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    margin-top: 6px !important;
+}
+
+.vibe-cards-grid label:has(input[type="radio"]:checked),
+.vibe-cards-grid label:has(input[type="radio"]:checked):hover {
+    border: 2px solid #B4F65C !important;
+    box-shadow: none !important;
+}
+
+.vibe-cards-grid label:has(input[type="radio"]:checked) .vibe-card-name {
+    color: #B4F65C !important;
+}
+
+@media (max-width: 767px) {
+    .vibe-cards-grid label,
+    .vibe-cards-grid label .vibe-card-inner {
+        min-height: 160px !important;
+    }
+
+    .vibe-cards-grid label .vibe-card-inner {
+        padding: 12px !important;
+    }
+
+    .vibe-cards-grid label .vibe-card-name {
+        font-size: 17px !important;
+    }
+}
+
+/* PHOTOGRAPHIC CARD LAYOUT CORRECTION */
+
+.vibe-cards-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-auto-rows: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    gap: 14px !important;
+    overflow: visible !important;
+    margin-bottom: 24px !important;
+}
+
+.vibe-cards-grid label {
+    display: block !important;
+    position: relative !important;
+    width: 100% !important;
+    height: 210px !important;
+    min-height: 210px !important;
+    max-height: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    background: #18181F !important;
+    overflow: hidden !important;
+    transform: none !important;
+}
+
+.vibe-cards-grid label .vibe-card-inner {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 20px !important;
+    box-sizing: border-box !important;
+    background-size: cover !important;
+    background-position: center !important;
+    border-radius: 0 !important;
+}
+
+.vibe-cards-grid label .vibe-card-header {
+    width: 100% !important;
+    justify-content: flex-start !important;
+    text-align: left !important;
+}
+
+.vibe-cards-grid label .vibe-card-desc {
+    width: 100% !important;
+    max-width: none !important;
+    font-size: 13px !important;
+    line-height: 1.4 !important;
+    text-align: left !important;
+}
+
+.vibe-cards-grid label:hover {
+    border-color: #AAAAAA !important;
+    background: #18181F !important;
+    box-shadow: none !important;
+}
+
+.vibe-cards-grid label:has(input[type="radio"]:checked),
+.vibe-cards-grid label:has(input[type="radio"]:checked):hover {
+    border: 2px solid #B4F65C !important;
+    background: #18181F !important;
+    box-shadow: none !important;
+}
+
+@media (max-width: 767px) {
+    .vibe-cards-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+
+    .vibe-cards-grid label {
+        height: 170px !important;
+        min-height: 170px !important;
+    }
+
+    .vibe-cards-grid label .vibe-card-inner {
+        padding: 12px !important;
+    }
+
+    .vibe-cards-grid label .vibe-card-desc {
+        font-size: 11px !important;
+    }
+}
+

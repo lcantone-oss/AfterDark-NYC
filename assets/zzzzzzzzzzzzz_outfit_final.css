@@ -1,0 +1,183 @@
+
+/* AFTERDARK OUTFIT - CONSOLIDATED EDITORIAL DESIGN */
+
+.yn-look-card {
+    padding: 28px !important;
+}
+
+/* Header and controls */
+.yn-look-card .yn-look-header {
+    display: grid !important;
+    grid-template-columns: 1fr auto !important;
+    align-items: center !important;
+    gap: 14px !important;
+    margin: 0 0 24px !important;
+    padding: 0 !important;
+}
+
+.yn-look-card .yn-look-header > div:first-child {
+    grid-column: 1 / -1 !important;
+}
+
+.yn-look-card .yn-look-style-pills {
+    grid-column: 1 !important;
+    justify-self: start !important;
+    margin: 0 !important;
+}
+
+.yn-look-card #ad-look-shuffle {
+    grid-column: 2 !important;
+    justify-self: end !important;
+    width: auto !important;
+    max-width: max-content !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 11px 18px !important;
+    background: transparent !important;
+    color: #D8B4FE !important;
+    border: 1px solid #A855F7 !important;
+    border-radius: 10px !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+}
+
+.yn-look-card #ad-look-shuffle:hover {
+    background: #38244E !important;
+}
+
+/* Selected styling preference */
+.yn-look-card .yn-look-style-pills label:not(:has(input:checked)) {
+    background: transparent !important;
+}
+
+.yn-look-card .yn-look-style-pills label:has(input:checked) {
+    background: #8244E8 !important;
+    color: white !important;
+}
+
+/* Outfit heading */
+.yn-look-card #your-night-outfit-body {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.yn-look-card .ad-look-intro {
+    margin: 0 0 16px !important;
+    padding: 0 !important;
+}
+
+.yn-look-card .ad-look-name {
+    font-size: clamp(24px, 2.6vw, 36px) !important;
+    letter-spacing: -.035em !important;
+    line-height: 1.15 !important;
+    margin: 5px 0 0 !important;
+    color: #F8FAFC !important;
+}
+
+/* Clothing photography */
+.yn-look-card .yn-look-cards-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 18px !important;
+    margin: 0 !important;
+}
+
+.yn-look-card .yn-look-item-card {
+    min-width: 0 !important;
+    overflow: hidden !important;
+}
+
+.yn-look-card .yn-look-img {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 4 / 5 !important;
+    max-height: none !important;
+    object-fit: cover !important;
+    object-position: center !important;
+    background: #303033 !important;
+    border: 1px solid #414149 !important;
+    border-radius: 12px !important;
+    padding: 0 !important;
+    filter: brightness(1.45) !important;
+}
+
+.yn-look-card .yn-look-illustration {
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 4 / 5 !important;
+    background: #25252B !important;
+    border-radius: 12px !important;
+}
+
+.yn-look-card .yn-look-item-title {
+    margin: 12px 0 5px !important;
+    font-size: 17px !important;
+}
+
+.yn-look-card .yn-look-item-desc {
+    font-size: 14px !important;
+    line-height: 1.5 !important;
+}
+
+.yn-look-card .yn-look-tags-row {
+    margin: 16px 0 !important;
+}
+
+.yn-look-card .yn-look-tip-footer {
+    margin-top: 12px !important;
+    padding-top: 16px !important;
+}
+
+/* Mobile */
+@media (max-width: 768px) {
+    .yn-look-card {
+        padding: 18px !important;
+    }
+
+    .yn-look-card .yn-look-header {
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+        margin-bottom: 20px !important;
+    }
+
+    .yn-look-card #ad-look-shuffle {
+        grid-column: 1 !important;
+        justify-self: start !important;
+        font-size: 12px !important;
+    }
+
+    .yn-look-card .yn-look-cards-grid {
+        gap: 8px !important;
+    }
+
+    .yn-look-card .yn-look-item-title {
+        font-size: 13px !important;
+    }
+
+    .yn-look-card .yn-look-item-desc {
+        font-size: 12px !important;
+        overflow-wrap: anywhere !important;
+    }
+}
+
+/* Compact outfit photography */
+.yn-look-card .yn-look-img,
+.yn-look-card .yn-look-illustration {
+    height: 320px !important;
+    max-height: 320px !important;
+    aspect-ratio: auto !important;
+    object-fit: contain !important;
+    background: #303033 !important;
+}
+
+@media (max-width: 768px) {
+    .yn-look-card .yn-look-img,
+    .yn-look-card .yn-look-illustration {
+        height: 150px !important;
+        max-height: 150px !important;
+    }
+}
+
+.yn-look-card .yn-look-img {height:auto!important;max-height:none!important;aspect-ratio:4/3!important;object-fit:contain!important;filter:none!important;}
+.yn-look-card .yn-look-illustration {height:auto!important;aspect-ratio:4/3!important;}

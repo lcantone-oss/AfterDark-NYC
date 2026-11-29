@@ -625,7 +625,7 @@ body {
   box-sizing: border-box !important;
   display: flex !important;
   flex-direction: column !important;
-  max-height: min(420px, calc(100vh - 120px)) !important;
+  max-height: min(420px, calc(100vh - 120px));
   height: auto !important;
   overflow: hidden !important;
   min-width: max(100%, var(--radix-popover-trigger-width, 220px)) !important;
@@ -693,7 +693,7 @@ body {
   background-color: #21162F !important;
   flex: 1 1 auto !important;
   min-height: 0 !important;
-  max-height: 320px !important;
+  max-height: 320px;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   overscroll-behavior: contain !important;
@@ -1056,7 +1056,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -1065,11 +1065,13 @@ body {
 }
 
 .rec-budget-block {
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
   gap: 5px;
   margin: 0;
   padding: 0;
@@ -1082,15 +1084,20 @@ body {
   text-transform: none;
   letter-spacing: 0;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .rec-budget-price-row {
   display: flex;
   align-items: baseline;
-  flex-wrap: wrap;
-  gap: 8px;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  gap: 6px;
   margin: 0;
   padding: 0;
+  width: 100%;
+  text-align: left;
 }
 
 .rec-budget-amount {
@@ -1099,6 +1106,7 @@ body {
   font-size: 13px;
   line-height: 1.2;
   letter-spacing: 0;
+  white-space: nowrap;
 }
 
 .rec-budget-unavailable {
@@ -1112,6 +1120,7 @@ body {
   align-items: center;
   width: fit-content;
   align-self: flex-start;
+  text-align: left;
   font-family: inherit;
   font-size: 11px;
   font-weight: 500;
@@ -1181,6 +1190,13 @@ body {
     flex-direction: column;
     align-items: stretch;
     gap: 12px;
+  }
+
+  .rec-budget-block {
+    width: 100%;
+    flex: 0 0 auto;
+    align-items: flex-start;
+    text-align: left;
   }
 
   .btn-neon {
@@ -2962,15 +2978,6 @@ button:disabled .ad-icon,
   line-height: 1.35;
 }
 
-/* Refined Budget Section & Website Button Alignment */
-.rec-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
 .ad-icon-status {
   width: 18px;
   height: 18px;
@@ -2995,6 +3002,56 @@ button:disabled .ad-icon,
 
 .dock-item.active .ad-icon-dock {
   background-color: #FFFFFF;
+}
+
+.ad-home-nav-icon {
+  color: #C084FC;
+}
+
+.dock-item.active .ad-home-nav-icon {
+  color: #FFFFFF;
+}
+
+/* Insights Category Mix HTML Legend (two balanced centered rows) */
+.insights-catmix-legend {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 4px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.insights-catmix-legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px 18px;
+  width: 100%;
+}
+
+.insights-catmix-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.insights-catmix-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.insights-catmix-label {
+  font-size: 11px;
+  color: #CBD5E1;
+  font-weight: 500;
+  line-height: 1.2;
 }
 
 /* Explore Map Filter Toolbar (Single-Row Horizontal Layout, Labels Beside Dropdowns) */

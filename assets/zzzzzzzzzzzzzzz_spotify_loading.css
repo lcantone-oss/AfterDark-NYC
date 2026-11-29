@@ -1,0 +1,56 @@
+﻿
+/* AfterDark Spotify saving state */
+
+#your-night-spotify-controls.ad-spotify-saving {
+    display: flex !important;
+    align-items: center !important;
+    position: relative !important;
+    pointer-events: none !important;
+    min-height: 44px;
+}
+
+#your-night-spotify-controls.ad-spotify-saving .yn-spotify-controls {
+    display: none !important;
+}
+
+#your-night-spotify-controls.ad-spotify-saving::before {
+    content: "";
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    border: 2px solid rgba(30, 215, 96, 0.2);
+    border-top-color: #1ED760;
+    border-radius: 50%;
+    animation: ad-spotify-spin 0.75s linear infinite;
+    margin-right: 10px;
+}
+
+#your-night-spotify-controls.ad-spotify-saving::after {
+    content: "Saving your mix to Spotify...";
+    color: #1ED760;
+    font-size: 14px;
+    font-weight: 600;
+    animation: ad-spotify-pulse 1.8s ease-in-out infinite;
+}
+
+#your-night-regen-mix-btn:disabled {
+    opacity: 0.4 !important;
+    cursor: not-allowed !important;
+    pointer-events: none !important;
+}
+
+@keyframes ad-spotify-spin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes ad-spotify-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.65; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #your-night-spotify-controls.ad-spotify-saving::after {
+        animation: none;
+    }
+}
+

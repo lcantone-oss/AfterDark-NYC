@@ -580,8 +580,7 @@ def load_full_matching_data(include_excluded=False):
             if row_dict.get('live_dj') == 'unknown' and 'live_dj' in p8_sec_exp:
                 row_dict['live_dj'] = 'true'
                 p8_cad = str(p8.get('phase8d_cadence', '') or '').lower()
-                row_dict['live_dj_frequency'] = 'recurring' if p8_cad in ('recurring', 'dedicated') else 'occasional'
-                row_dict['has_music_enrichment'] = True
+                row_dict['live_dj_frequency'] = 'recurring' if p8_cad in ('recurring', 'dedicated', 'weekend_only') else 'occasional'
 
             # Supplement operating hours when Phase 4.4A has nothing
             if not row_dict.get('has_hours_enrichment', False):
@@ -1414,13 +1413,33 @@ def compute_recommendations(df_recs, borough='All', neighborhood='All', category
         # evidence_confidence, completeness, curated_rank, and name only break comparable ties.
         if verified_opts:
             sorted_recs = filtered.sort_values(
-                by=['verified_match_count', 'verified_freq_score', 'match_score', 'evidence_confidence', 'completeness', 'curated_rank', 'name'],
-                ascending=[False, False, False, False, False, False, True]
+                by=[
+                    'verified_match_count',
+                    'match_score',
+                    'verified_freq_score',
+                    'opt_match_count',
+                    'evidence_confidence',
+                    'completeness',
+                    'curated_rank',
+                    'name'
+                ],
+                ascending=[
+                    False, False, False, False,
+                    False, False, False, True
+                ]
             )
         else:
             sorted_recs = filtered.sort_values(
-                by=['match_score', 'opt_match_count', 'evidence_confidence', 'completeness', 'curated_rank', 'name'],
-                ascending=[False, False, False, False, False, True]
+                by=[
+                    'match_score',
+                    'evidence_confidence',
+                    'completeness',
+                    'curated_rank',
+                    'name'
+                ],
+                ascending=[
+                    False, False, False, False, True
+                ]
             )
         return sorted_recs
 

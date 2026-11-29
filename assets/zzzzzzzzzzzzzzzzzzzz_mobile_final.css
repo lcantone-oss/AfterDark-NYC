@@ -1,0 +1,419 @@
+/* ============================================================================
+   AFTERDARK NYC — FINAL MOBILE RESPONSIVENESS OVERRIDES
+   Strictly scoped to <= 768px / <= 767px / <= 520px / <= 430px.
+   Desktop (> 768px) remains completely unchanged.
+   ============================================================================ */
+
+@media (max-width: 768px) {
+    html,
+    body,
+    .app-shell,
+    .main-stage,
+    .page-view-container {
+        max-width: 100% !important;
+        overflow-x: hidden !important;
+    }
+
+    /* Customize Your Night: 2-col tablet outfit grid & touch-friendly actions */
+    .yn-look-card .yn-look-cards-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 12px !important;
+    }
+
+    .yn-topbar {
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+    }
+
+    .yn-topbar .yn-change-btn,
+    .yn-topbar .btn-fav-yn,
+    .yn-topbar .btn-neon {
+        min-height: 44px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
+
+    .yn-mix-actions {
+        width: 100% !important;
+        display: flex !important;
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+    }
+
+    .yn-mix-actions .btn-spotify,
+    .yn-mix-actions .yn-change-btn {
+        min-height: 44px !important;
+        flex: 1 1 140px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
+
+    .yn-directions-actions .btn-direction,
+    .btn-share-primary,
+    .btn-share-secondary {
+        min-height: 44px !important;
+    }
+}
+
+@media (max-width: 767px) {
+    /* 1. Bottom Navigation Dock (all 5 items in 1 row + safe-area) */
+    .app-shell {
+        padding: 12px 12px calc(92px + env(safe-area-inset-bottom)) !important;
+    }
+
+    .sidebar-dock {
+        position: fixed !important;
+        bottom: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        z-index: 1100 !important;
+        width: 100% !important;
+        height: auto !important;
+        padding: 6px 4px calc(8px + env(safe-area-inset-bottom)) !important;
+        border-radius: 0 !important;
+        background: #18181f !important;
+        border: 0 !important;
+        border-top: 1px solid #303039 !important;
+    }
+
+    .dock-menu {
+        display: grid !important;
+        grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+        gap: 0 !important;
+        width: 100% !important;
+    }
+
+    .dock-item {
+        width: 100% !important;
+        min-height: 48px !important;
+        height: 52px !important;
+        flex-direction: column !important;
+        justify-content: center !important;
+        align-items: center !important;
+        gap: 4px !important;
+        padding: 4px 2px !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        transform: none !important;
+    }
+
+    .ad-nav-label {
+        display: block !important;
+        font-size: 9.5px !important;
+        line-height: 1.1 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        max-width: 100% !important;
+    }
+
+    /* 2. Maps (compact mobile height for smooth page scrolling) */
+    #overview-map {
+        height: 320px !important;
+        min-height: 320px !important;
+        max-height: 320px !important;
+    }
+
+    #recs-map {
+        height: 340px !important;
+        min-height: 340px !important;
+        max-height: 340px !important;
+    }
+
+    /* 3. Filters (stack vertically, full-width dropdowns, no overflow) */
+    .filter-row,
+    #page-overview-container .overview-filter-row {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        flex-wrap: wrap !important;
+        gap: 10px !important;
+    }
+
+    .filter-group {
+        width: 100% !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 6px !important;
+    }
+
+    #overview-borough-filter,
+    #overview-category-filter,
+    #overview-neighborhood-filter,
+    #recs-borough-filter,
+    #recs-price-filter,
+    #recs-neighborhood-filter,
+    #recs-category-filter,
+    #insights-borough-filter,
+    .filter-row .search-input {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+    }
+
+    .dash-dropdown-content,
+    .Select-menu-outer {
+        max-width: calc(100vw - 24px) !important;
+    }
+
+    /* 5. Starting Location & Search Inputs (>= 44px tap targets, >= 16px font to prevent iOS zoom) */
+    .plan-night-input-row,
+    .plan-night-controls-row {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+    }
+
+    #plan-night-address-input,
+    #recs-search-input,
+    #overview-search-input,
+    .auth-input {
+        font-size: 16px !important;
+        min-height: 44px !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    #plan-night-set-addr-btn,
+    #plan-night-use-geo-btn,
+    #plan-night-clear-btn,
+    #recs-btn-find-night,
+    #recs-btn-clear-tags,
+    #overview-reset-btn {
+        min-height: 44px !important;
+        width: 100% !important;
+        justify-content: center !important;
+    }
+
+    /* 6. Insights (single-column layout, full-width charts, natural legend wrapping) */
+    #page-insights-container .two-col-layout.insights-charts-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 14px !important;
+    }
+
+    #page-insights-container .dash-card {
+        width: 100% !important;
+        min-width: 0 !important;
+        padding: 14px 10px !important;
+        overflow: hidden !important;
+        box-sizing: border-box !important;
+    }
+
+    #insights-density-chart {
+        height: 430px !important;
+    }
+
+    #insights-catmix-chart {
+        height: 370px !important;
+    }
+
+    #insights-borough-donut {
+        height: 360px !important;
+    }
+
+    #insights-borough-chart {
+        height: 420px !important;
+    }
+
+    .insights-catmix-legend {
+        padding: 8px 4px 2px !important;
+        gap: 6px !important;
+    }
+
+    .insights-catmix-legend-row {
+        gap: 6px 10px !important;
+    }
+
+    .insights-catmix-label {
+        font-size: 10px !important;
+    }
+
+    /* Customize Your Night Bottom 3 Cards (override body .yn-modules-grid specificity) */
+    body #page-your-night-container .yn-modules-grid {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 14px !important;
+        width: 100% !important;
+        padding-bottom: 24px !important;
+    }
+
+    body #page-your-night-container .yn-modules-grid .yn-module-card {
+        width: 100% !important;
+        min-width: 0 !important;
+        height: auto !important;
+        padding: 18px !important;
+        gap: 10px !important;
+    }
+
+    body #page-your-night-container .yn-price-standalone-val {
+        white-space: nowrap !important;
+    }
+
+    body #page-your-night-container .yn-venue-address-line {
+        white-space: normal !important;
+        word-break: normal !important;
+        overflow-wrap: break-word !important;
+    }
+
+    body #page-your-night-container .yn-directions-actions .btn-direction,
+    body #page-your-night-container .btn-share-primary {
+        width: 100% !important;
+        min-height: 44px !important;
+    }
+
+    body #page-your-night-container .yn-share-secondary-row {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+        width: 100% !important;
+    }
+
+    body #page-your-night-container .btn-share-secondary {
+        min-height: 44px !important;
+    }
+
+    /* Explore NYC Mobile Ordering & KPI Grid */
+    #page-overview-container .overview-filter-row {
+        order: 1 !important;
+    }
+
+    #page-overview-container .map-card {
+        order: 2 !important;
+    }
+
+    #page-overview-container #overview-selected-venue {
+        order: 3 !important;
+    }
+
+    #page-overview-container #overview-kpis-container {
+        order: 4 !important;
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        width: 100% !important;
+    }
+
+    #page-overview-container #overview-kpis-container > :nth-child(5) {
+        grid-column: 1 / -1 !important;
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 12px !important;
+        padding: 14px 16px !important;
+    }
+
+    #page-overview-container .two-col-layout {
+        order: 5 !important;
+    }
+
+    #page-overview-container .overview-filter-row .dash-dropdown,
+    #page-overview-container .overview-filter-row .dash-dropdown-wrapper {
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    /* Customize Your Night Top Action Bar (Change Venue + Save Venue side-by-side, Official Website full-width below) */
+    #page-your-night-container .yn-topbar {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    #page-your-night-container .yn-topbar > div {
+        display: contents !important;
+    }
+
+    #page-your-night-container #your-night-change-btn,
+    #page-your-night-container .yn-topbar .btn-fav-yn {
+        width: 100% !important;
+        min-height: 44px !important;
+        white-space: nowrap !important;
+        justify-content: center !important;
+        align-items: center !important;
+        text-align: center !important;
+        box-sizing: border-box !important;
+    }
+
+    #page-your-night-container .yn-topbar .btn-neon {
+        grid-column: 1 / -1 !important;
+        width: 100% !important;
+        min-height: 44px !important;
+        white-space: nowrap !important;
+        justify-content: center !important;
+        align-items: center !important;
+        text-align: center !important;
+        box-sizing: border-box !important;
+    }
+}
+
+@media (max-width: 520px) {
+    /* 4. Customize Your Night (1-column outfit cards below 520px + readable track rows) */
+    .yn-look-card .yn-look-cards-grid {
+        grid-template-columns: 1fr !important;
+        gap: 14px !important;
+    }
+
+    #page-your-night-container .yn-mix-track-row {
+        gap: 8px !important;
+        padding: 10px 8px !important;
+    }
+
+    #page-your-night-container .yn-mix-track-title,
+    #page-your-night-container .yn-mix-track-artist {
+        font-size: 13px !important;
+    }
+
+    #page-your-night-container .yn-mix-phase-pill {
+        font-size: 10px !important;
+        padding: 2px 7px !important;
+    }
+}
+
+@media (max-width: 430px) {
+    /* 7. Homepage (clean heading sizing on narrow phones) */
+    #page-home-container .ad-hero-copy h2,
+    .ad-hero-copy h2 {
+        font-size: 32px !important;
+        letter-spacing: -1.2px !important;
+        line-height: 1.1 !important;
+    }
+
+    #page-home-container .ad-home-cta {
+        min-height: 46px !important;
+    }
+}
+
+@media (max-width: 767px) {
+    /* Recommendation card pricing alignment on mobile */
+    #page-recs-container .rec-footer {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 12px !important;
+    }
+
+    #page-recs-container .rec-budget-block {
+        width: 100% !important;
+        flex: 0 0 auto !important;
+        align-items: flex-start !important;
+        justify-content: flex-start !important;
+        text-align: left !important;
+        margin: 0 !important;
+    }
+
+    #page-recs-container .rec-budget-price-row {
+        width: 100% !important;
+        justify-content: flex-start !important;
+        text-align: left !important;
+        margin: 0 !important;
+    }
+
+    #page-recs-container .rec-budget-confidence {
+        align-self: flex-start !important;
+        text-align: left !important;
+        margin: 0 !important;
+    }
+}

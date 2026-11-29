@@ -1,0 +1,53 @@
+﻿
+.ad-explore-preview {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    background: #19181f;
+    border: 1px solid rgba(180, 255, 80, 0.35);
+    border-radius: 16px;
+    padding: 22px 24px;
+    margin: 16px 0;
+}
+
+.ad-explore-eyebrow {
+    color: #B4FF50;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    margin-bottom: 6px;
+}
+
+.ad-explore-name {
+    font-size: 24px;
+    color: #F8FAFC;
+    margin: 0 0 6px;
+    font-weight: 750;
+}
+
+.ad-explore-meta {
+    color: #A1A1AA;
+    font-size: 13px;
+}
+
+.ad-explore-preview .btn-make-my-night {
+    width: auto !important;
+    min-width: 190px;
+    flex-shrink: 0;
+    padding: 13px 20px !important;
+}
+
+@media (max-width: 650px) {
+    .ad-explore-preview {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 16px;
+        padding: 18px;
+    }
+
+    .ad-explore-preview .btn-make-my-night {
+        width: 100% !important;
+    }
+}
+

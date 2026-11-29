@@ -25,6 +25,19 @@ import requests
 import dash
 from dash import html, dcc, Input, Output, State, ctx, no_update
 import plotly.express as px
+import auth_service
+import favorites_service
+
+# AfterDark Plotly thread safety
+import threading
+
+_plotly_render_lock = threading.RLock()
+
+def _safe_plotly(chart_function, *args, **kwargs):
+    with _plotly_render_lock:
+        return chart_function(*args, **kwargs)
+
+
 import plotly.graph_objects as go
 import pandas as pd
 
@@ -56,7 +69,7 @@ server = app.server  # Required for Render deployment via `gunicorn app:server`
 # AFTERDARK PWA FOUNDATION
 from flask import send_from_directory as _pwa_send
 from pathlib import Path as _PwaPath
-app.index_string = app.index_string.replace('</head>', '<link rel="manifest" href="/assets/afterdark.webmanifest"><meta name="theme-color" content="#130E1D"><link rel="apple-touch-icon" href="/assets/afterdark-icon-192.png"></head>')
+app.index_string = app.index_string.replace('</head>', '<link rel="manifest" href="/assets/afterdark.webmanifest"><meta name="theme-color" content="#130E1D"><link rel="apple-touch-icon" href="/assets/afterdark-icon-192.png"><script>if(location.search.indexOf("spotify_auth=")!==-1){document.documentElement.classList.add("ad-spotify-returning");setTimeout(function(){document.documentElement.classList.remove("ad-spotify-returning");},6000);}</script></head>')
 @server.route('/afterdark-sw.js')
 def afterdark_service_worker():
     response = _pwa_send(str(_PwaPath(__file__).resolve().parent), 'afterdark-sw.js', mimetype='application/javascript')
@@ -249,92 +262,200 @@ MAP_HOVERLABEL_STYLE = dict(
 )
 
 
-def build_overview_map_tooltip(row):
-    """Formats a compact, professional dark-purple tooltip for the Overview map."""
-    name_val = row.get("name") if hasattr(row, "get") else row["name"]
-    name = escape_html(str(name_val).strip()) if pd.notna(name_val) and str(name_val).strip() and str(name_val).strip().lower() not in ("nan", "none") else "Nightlife Venue"
-    
-    cat_val = row.get("primary_category") if hasattr(row, "get") else row["primary_category"]
-    cat = escape_html(str(cat_val).strip()) if pd.notna(cat_val) and str(cat_val).strip() and str(cat_val).strip().lower() not in ("nan", "none") else ""
-    
-    loc_parts = []
-    neigh_val = row.get("neighborhood") if hasattr(row, "get") else row["neighborhood"]
-    if pd.notna(neigh_val) and str(neigh_val).strip() and str(neigh_val).strip().lower() not in ("nan", "none"):
-        loc_parts.append(escape_html(str(neigh_val).strip()))
-        
-    boro_val = row.get("borough") if hasattr(row, "get") else row["borough"]
-    if pd.notna(boro_val) and str(boro_val).strip() and str(boro_val).strip().lower() not in ("nan", "none"):
-        loc_parts.append(escape_html(str(boro_val).strip()))
-    loc_str = ", ".join(loc_parts)
-    
-    vibes_str = ""
-    vibes_val = row.get("vibe_tags") if hasattr(row, "get") else row["vibe_tags"]
-    if pd.notna(vibes_val) and str(vibes_val).strip() and str(vibes_val).strip().lower() not in ("nan", "none"):
-        raw_tags = [escape_html(t.strip()) for t in str(vibes_val).split(",") if t.strip() and t.strip().lower() not in ("nan", "none")]
-        if raw_tags:
-            vibes_str = " • ".join(raw_tags[:3])
-            
+
+# AfterDark enriched map tooltips
+
+_MAP_VENUE_INTEL = {
+    str(row["id"]): row
+    for row in df_recs.to_dict("records")
+}
+
+
+def _map_clean_text(value):
+    if value is None:
+        return ""
+
+    text = str(value).strip()
+
+    if text.lower() in (
+        "", "nan", "none", "null", "unknown",
+        "unavailable", "not available", "[]", "{}", "<na>"
+    ):
+        return ""
+
+    return text
+
+
+def _map_label(value):
+    text = _map_clean_text(value)
+    text = text.replace("_", " ").strip()
+    text = text.title()
+
+    for old, new in [
+        ("Lgbtq", "LGBTQ+"),
+        ("Dj", "DJ"),
+        ("Edm", "EDM"),
+        ("Osm", "OSM")
+    ]:
+        text = text.replace(old, new)
+
+    return text
+
+
+def _map_list(value):
+    import re
+    import ast
+
+    if isinstance(value, (list, tuple, set)):
+        values = list(value)
+    else:
+        text = _map_clean_text(value)
+
+        if not text:
+            return []
+
+        try:
+            parsed = ast.literal_eval(text)
+            values = (
+                list(parsed)
+                if isinstance(parsed, (list, tuple, set))
+                else re.split(r"[,;|]", text)
+            )
+        except (ValueError, SyntaxError):
+            values = re.split(r"[,;|]", text)
+
+    result = []
+
+    for item in values:
+        item = _map_label(item)
+
+        if item and item.lower() not in (
+            "unknown", "none", "nan", "unverified",
+            "not available", "not applicable"
+        ) and item not in result:
+            result.append(item)
+
+    return result
+
+
+def _build_enriched_map_tooltip(row, show_match=False):
+    venue_id = str(row.get("id", ""))
+    intel = _MAP_VENUE_INTEL.get(venue_id, {})
+
+    name = escape_html(
+        _map_clean_text(row.get("name")) or "Nightlife Venue"
+    )
+
+    category = _map_clean_text(
+        intel.get("primary_category")
+    ) or _map_clean_text(row.get("primary_category"))
+
+    location = ", ".join(
+        _map_clean_text(row.get(key))
+        for key in ("neighborhood", "borough")
+        if _map_clean_text(row.get(key))
+    )
+
+    subtype = _map_label(intel.get("granular_subtype"))
+
+    category_only = str(
+        intel.get("is_category_only_evidence", True)
+    ).strip().lower() not in ("false", "0", "0.0")
+
+    try:
+        confidence = float(
+            intel.get("evidence_confidence", 0)
+        )
+    except (ValueError, TypeError):
+        confidence = 0
+
+    supported = bool(intel) and not category_only and confidence >= 0.55
+
     lines = [f"<b>{name}</b>"]
-    if cat:
-        lines.append(f"<span style='color: #D8B4FE;'>{cat}</span>")
-    if loc_str:
-        lines.append(f"<span style='color: #94A3B8;'>{loc_str}</span>")
-    if vibes_str:
-        lines.append(f"<span style='color: #C084FC;'>✨ {vibes_str}</span>")
-        
+
+    heading = category
+
+    generic_subtypes = {
+        "casual neighborhood bar",
+        "neighborhood pub",
+        "general nightlife",
+        "cultural or activity space",
+        "theater and cabaret"
+    }
+
+    specific_subtype = (
+        bool(subtype)
+        and subtype.lower() not in generic_subtypes
+        and not subtype.lower().startswith("unverified")
+    )
+
+    if specific_subtype:
+        heading = subtype if supported else subtype + " (inferred)"
+    elif supported and subtype and not subtype.lower().startswith("unverified"):
+        heading = subtype
+
+    line2 = []
+
+    if heading:
+        line2.append(
+            f"<span style='color:#D8B4FE;'>{escape_html(heading)}</span>"
+        )
+
+    if show_match:
+        try:
+            score = int(float(row.get("match_pct", 0)))
+
+            if score > 0:
+                line2.append(
+                    f"<span style='color:#4ADE80;'>{score}% Match</span>"
+                )
+        except (ValueError, TypeError, OverflowError):
+            pass
+
+    if line2:
+        lines.append(" &#8226; ".join(line2))
+
+    if location:
+        lines.append(
+            f"<span style='color:#94A3B8;'>{escape_html(location)}</span>"
+        )
+
+    if supported:
+        genres = _map_list(intel.get("phase8d_music_genres"))
+
+        if not genres:
+            genres = _map_list(intel.get("music_genres"))
+
+        tags = _map_list(intel.get("non_circular_vibe_tags"))
+
+        details = []
+
+        for item in genres + tags:
+            if item.lower() not in [x.lower() for x in details]:
+                details.append(item)
+
+        if details:
+            detail_text = " &#8226; ".join(
+                escape_html(item) for item in details[:3]
+            )
+
+            lines.append(
+                f"<span style='color:#C084FC;'>{detail_text}</span>"
+            )
+
     return "<br>".join(lines)
+
+
+def build_overview_map_tooltip(row):
+    return _build_enriched_map_tooltip(row, show_match=False)
 
 
 def build_recs_map_tooltip(row):
-    """Formats a compact, professional dark-purple tooltip for the Recommended Spots map."""
-    name_val = row.get("name") if hasattr(row, "get") else row["name"]
-    name = escape_html(str(name_val).strip()) if pd.notna(name_val) and str(name_val).strip() and str(name_val).strip().lower() not in ("nan", "none") else "Recommended Spot"
-    
-    cat_val = row.get("primary_category") if hasattr(row, "get") else row["primary_category"]
-    cat = escape_html(str(cat_val).strip()) if pd.notna(cat_val) and str(cat_val).strip() and str(cat_val).strip().lower() not in ("nan", "none") else ""
-    
-    match_str = ""
-    match_val = row.get("match_pct") if hasattr(row, "get") else (row["match_pct"] if "match_pct" in row else None)
-    if pd.notna(match_val) and str(match_val).strip() and str(match_val).strip().lower() not in ("nan", "none"):
-        try:
-            m_int = int(float(match_val))
-            if m_int > 0:
-                match_str = f"{m_int}% Match"
-        except (ValueError, TypeError):
-            pass
-        
-    loc_parts = []
-    neigh_val = row.get("neighborhood") if hasattr(row, "get") else row["neighborhood"]
-    if pd.notna(neigh_val) and str(neigh_val).strip() and str(neigh_val).strip().lower() not in ("nan", "none"):
-        loc_parts.append(escape_html(str(neigh_val).strip()))
-        
-    boro_val = row.get("borough") if hasattr(row, "get") else row["borough"]
-    if pd.notna(boro_val) and str(boro_val).strip() and str(boro_val).strip().lower() not in ("nan", "none"):
-        loc_parts.append(escape_html(str(boro_val).strip()))
-    loc_str = ", ".join(loc_parts)
-    
-    vibes_str = ""
-    vibes_val = row.get("vibe_tags") if hasattr(row, "get") else row["vibe_tags"]
-    if pd.notna(vibes_val) and str(vibes_val).strip() and str(vibes_val).strip().lower() not in ("nan", "none"):
-        raw_tags = [escape_html(t.strip()) for t in str(vibes_val).split(",") if t.strip() and t.strip().lower() not in ("nan", "none")]
-        if raw_tags:
-            vibes_str = " • ".join(raw_tags[:3])
-            
-    lines = [f"<b>{name}</b>"]
-    line2_parts = []
-    if cat:
-        line2_parts.append(f"<span style='color: #D8B4FE;'>{cat}</span>")
-    if match_str:
-        line2_parts.append(f"<span style='color: #4ADE80; font-weight: 600;'>{match_str}</span>")
-    if line2_parts:
-        lines.append(" • ".join(line2_parts))
-        
-    if loc_str:
-        lines.append(f"<span style='color: #94A3B8;'>{loc_str}</span>")
-    if vibes_str:
-        lines.append(f"<span style='color: #C084FC;'>✨ {vibes_str}</span>")
-        
-    return "<br>".join(lines)
+    return _build_enriched_map_tooltip(row, show_match=True)
+
+
+
+
 
 
 # -----------------------------------------------------------------------------
@@ -410,7 +531,50 @@ def get_geoapify_api_key():
     return None
 
 
+from collections import OrderedDict
+import copy
+
+_GEOAPIFY_CACHE = OrderedDict()
+_GEOAPIFY_CACHE_LOCK = threading.Lock()
+_GEOAPIFY_CACHE_MAX = 128
+_GEOAPIFY_CACHE_TTL = 900.0  # 15 minutes
+
+
+def _normalize_geo_query(q):
+    return " ".join(str(q or "").strip().lower().split())
+
+
 def geocode_address_geoapify(query, api_key=None, timeout=6.0):
+    """
+    Geocodes an NYC address using Geoapify Geocoding API with NYC bounding & bias.
+    Reads key from get_geoapify_api_key().
+    Never invents coordinates. Distinguishes auth errors, network failures, and missing keys.
+    Uses a bounded, expiring in-memory cache for successful resolutions only.
+    """
+    clean_text = str(query).strip() if query else ""
+    norm_key = _normalize_geo_query(clean_text) if api_key is None and clean_text else None
+    if norm_key:
+        now = time.monotonic()
+        with _GEOAPIFY_CACHE_LOCK:
+            entry = _GEOAPIFY_CACHE.get(norm_key)
+            if entry is not None:
+                ts, cached_res = entry
+                if now - ts < _GEOAPIFY_CACHE_TTL:
+                    _GEOAPIFY_CACHE.move_to_end(norm_key)
+                    return copy.deepcopy(cached_res)
+                del _GEOAPIFY_CACHE[norm_key]
+
+    res = _geocode_address_geoapify_uncached(query, api_key=api_key, timeout=timeout)
+    if norm_key and isinstance(res, dict) and res.get("validation_status") in ("valid", "ambiguous"):
+        with _GEOAPIFY_CACHE_LOCK:
+            _GEOAPIFY_CACHE[norm_key] = (time.monotonic(), copy.deepcopy(res))
+            _GEOAPIFY_CACHE.move_to_end(norm_key)
+            while len(_GEOAPIFY_CACHE) > _GEOAPIFY_CACHE_MAX:
+                _GEOAPIFY_CACHE.popitem(last=False)
+    return res
+
+
+def _geocode_address_geoapify_uncached(query, api_key=None, timeout=6.0):
     """
     Geocodes an NYC address using Geoapify Geocoding API with NYC bounding & bias.
     Reads key from get_geoapify_api_key().
@@ -656,156 +820,10 @@ def build_google_maps_directions_url(orig_lat, orig_lon, dest_lat, dest_lon, tra
 
 
 def build_travel_comparison_ui(venue_id, starting_location=None, comparison_result=None):
-    """
-    Renders the compact travel-time comparison section on a recommendation card.
-    Supports States:
-    1. Initial state (no comparison requested yet):
-       - Enabled 'Compare Travel Times' button if starting location and venue coordinates are valid.
-       - Disabled button with explanatory tooltip if starting location is empty or unconfigured.
-    2. Comparison returned:
-       - 'not_configured': informational notice explaining routing is not connected yet, with Google Maps link preserved.
-       - 'ready': side-by-side tiles for Subway (mins) and Driving (mins) with 'Depart Now' tag and disclaimer.
-       - 'no_route' / 'provider_error' / 'rate_limited': clear, graceful notification.
-    """
-    is_origin_resolved = (
-        starting_location is not None
-        and starting_location.get("validation_status") == "valid"
-        and starting_location.get("resolved_coords") is not None
-        and isinstance(starting_location.get("resolved_coords"), dict)
-        and "lat" in starting_location["resolved_coords"]
-        and "lon" in starting_location["resolved_coords"]
-    )
-
-    # Invalidate cached comparison if origin has changed or is no longer resolved
-    if comparison_result is not None:
-        if not is_origin_resolved:
-            comparison_result = None
-        else:
-            orig = starting_location["resolved_coords"]
-            res_orig = comparison_result.get("origin", {})
-            if (round(res_orig.get("lat", 0), 4) != round(orig.get("lat", 0), 4) or
-                round(res_orig.get("lon", 0), 4) != round(orig.get("lon", 0), 4)):
-                comparison_result = None
-
-    if comparison_result is not None:
-        status = comparison_result.get("status")
-
-        if status == "ready":
-            transit_data = comparison_result.get("transit")
-            driving_data = comparison_result.get("driving")
-            transit_txt = transit_data.get("duration_text", "N/A") if transit_data else "No Transit Route"
-            driving_txt = driving_data.get("duration_text", "N/A") if driving_data else "No Driving Route"
-
-            return html.Div(
-                className="travel-comparison-card",
-                children=[
-                    html.Div(
-                        className="travel-comparison-header",
-                        children=[
-                            html.Span("⏱ ESTIMATED TRAVEL TIME", className="travel-comparison-badge"),
-                            html.Span("• Depart Now", className="travel-comparison-depart-tag")
-                        ]
-                    ),
-                    html.Div(
-                        className="travel-comparison-grid",
-                        children=[
-                            html.Div(
-                                className="travel-tile transit-tile",
-                                children=[
-                                    html.Div("🚇 SUBWAY / TRANSIT", className="travel-tile-label"),
-                                    html.Div(transit_txt, className="travel-tile-duration")
-                                ]
-                            ),
-                            html.Div(
-                                className="travel-tile driving-tile",
-                                children=[
-                                    html.Div("🚗 DRIVING / UBER", className="travel-tile-label"),
-                                    html.Div("(Traffic-Unaware)", className="travel-tile-sublabel"),
-                                    html.Div(driving_txt, className="travel-tile-duration")
-                                ]
-                            )
-                        ]
-                    ),
-                    html.Div(
-                        "Driving estimate is traffic-unaware (baseline). Uber pickup, waiting time, and live traffic delays not included.",
-                        className="travel-comparison-note"
-                    ),
-                    html.Div(
-                        children=[
-                            html.Span("Route estimates powered by "),
-                            html.Strong("Google Maps Platform", style={"color": "#C084FC"}),
-                            html.Span(" • Live directions in Google Maps ↗")
-                        ],
-                        className="travel-attribution-tag"
-                    )
-                ]
-            )
-
-        elif status == "not_configured":
-            return html.Div(
-                className="travel-comparison-card unconfigured",
-                children=[
-                    html.Div(
-                        style={"display": "flex", "alignItems": "center", "gap": "6px"},
-                        children=[
-                            html.Span("ℹ️", style={"fontSize": "13px"}),
-                            html.Span(
-                                "Travel-time comparison is not connected yet. You can still open directions in Google Maps.",
-                                style={"fontSize": "11px", "color": "#E9D5FF", "lineHeight": "1.35"}
-                            )
-                        ]
-                    )
-                ]
-            )
-
-        elif status == "no_route":
-            return html.Div(
-                className="travel-comparison-card error",
-                children=[
-                    html.Span("⚠️ No direct transit or driving route found between these locations.", style={"fontSize": "11px", "color": "#FDA4AF"})
-                ]
-            )
-
-        else:
-            return html.Div(
-                className="travel-comparison-card error",
-                children=[
-                    html.Span(
-                        comparison_result.get("message", "Travel comparison unavailable. You can still use Google Maps."),
-                        style={"fontSize": "11px", "color": "#FDA4AF"}
-                    )
-                ]
-            )
-
-    # Initial state (no comparison requested yet)
-    if is_origin_resolved:
-        return html.Div(
-            className="travel-comparison-section",
-            children=[
-                html.Button(
-                    [svg_icon("stopwatch"), "Compare Travel Times"],
-                    id={"type": "btn-compare-travel", "index": str(venue_id)},
-                    className="btn-compare-travel",
-                    title=f"Compare subway vs. driving travel times from {starting_location.get('display_label', 'your location')}"
-                )
-            ]
-        )
-    else:
-        return html.Div(
-            className="travel-comparison-section",
-            children=[
-                html.Button(
-                    [svg_icon("stopwatch"), "Compare Travel Times"],
-                    id={"type": "btn-compare-travel", "index": str(venue_id)},
-                    disabled=True,
-                    className="btn-compare-travel btn-compare-disabled",
-                    title="Choose a starting location above ('Use My Location' or enter an address) to compare travel times."
-                )
-            ]
-        )
+    return None
 
 
-def build_recommendation_card(row, starting_location=None, comparison_store=None, rank=None):
+def build_recommendation_card(row, starting_location=None, comparison_store=None, rank=None, favorite_ids=None):
     """Builds an individual recommendation venue card with verified evidence, directions buttons, travel comparison, and rank badge."""
     venue_id = str(row.get("id", row.name))
     safe_id = venue_id.replace("/", "_").replace("\\", "_")
@@ -836,7 +854,7 @@ def build_recommendation_card(row, starting_location=None, comparison_store=None
     if "not yet cataloged" in expl:
         badge_label = "Limited Venue Info"
         badge_class = "badge-details-needed"
-    elif match_score >= 0.74 and ev_conf >= 0.55 and not cat_only_ev:
+    elif match_score >= 0.74:
         badge_label = "Strong Vibe Match"
         badge_class = "badge-strong-match"
     elif match_score >= 0.48:
@@ -852,13 +870,22 @@ def build_recommendation_card(row, starting_location=None, comparison_store=None
         badge_label = "Explore This Spot"
         badge_class = "badge-explore-spot"
 
+    # AfterDark independent evidence indicator
+    evidence_label = (
+        "Category-based estimate"
+        if cat_only_ev
+        else "Detailed venue information"
+        if ev_conf >= 0.55
+        else "Partial venue information"
+    )
+
     # Rank badge and featured styling logic
     card_classes = ["rec-card"]
     rank_badge = None
     if rank is not None:
         if rank <= 5:
             card_classes.append("rec-card-featured")
-            rank_badge = html.Span(f"#{rank} TOP PICK", className="rec-rank-badge")
+            rank_badge = html.Span(f"#{rank} TOP PICK", className=f"rec-rank-badge rank-{rank}")
         else:
             card_classes.append("rec-card-secondary")
             if rank == 6:
@@ -897,7 +924,8 @@ def build_recommendation_card(row, starting_location=None, comparison_store=None
             target="_blank",
             rel="noopener noreferrer",
             className="btn-direction btn-transit",
-            title=f"Open Google Maps subway directions from {starting_location.get('display_label', 'starting point')} to {row.get('name')}"
+            title=f"Open Google Maps subway directions from {starting_location.get('display_label', 'starting point')} to {row.get('name')}",
+            **{"data-dir-mode": "transit"},
         )
         driving_btn = html.A(
             [svg_icon("car", "ad-icon-white"), "Driving Directions"],
@@ -905,7 +933,8 @@ def build_recommendation_card(row, starting_location=None, comparison_store=None
             target="_blank",
             rel="noopener noreferrer",
             className="btn-direction btn-driving",
-            title=f"Open Google Maps driving directions from {starting_location.get('display_label', 'starting point')} to {row.get('name')}"
+            title=f"Open Google Maps driving directions from {starting_location.get('display_label', 'starting point')} to {row.get('name')}",
+            **{"data-dir-mode": "driving"},
         )
     else:
         # Determine specific explanation for why directions are disabled
@@ -923,17 +952,19 @@ def build_recommendation_card(row, starting_location=None, comparison_store=None
         else:
             why_disabled = "Directions disabled: origin location coordinates unresolved."
 
-        transit_btn = html.Button(
+        transit_btn = html.A(
             [svg_icon("train"), "Subway Directions"],
-            disabled=True,
+            href="#",
             className="btn-direction btn-direction-disabled",
-            title=why_disabled
+            title=why_disabled,
+            **{"data-dir-mode": "transit", "aria-disabled": "true"},
         )
-        driving_btn = html.Button(
+        driving_btn = html.A(
             [svg_icon("car"), "Driving Directions"],
-            disabled=True,
+            href="#",
             className="btn-direction btn-direction-disabled",
-            title=why_disabled
+            title=why_disabled,
+            **{"data-dir-mode": "driving", "aria-disabled": "true"},
         )
 
     # Approx. Night Out Budget (Admission + 2 drinks per person, rounded outward to nearest $5, excluding transportation)
@@ -1010,7 +1041,20 @@ def build_recommendation_card(row, starting_location=None, comparison_store=None
                 className="rec-top-meta-row",
                 children=[
                     rank_badge if rank_badge else html.Span(),
-                    html.Div(badge_label, className=f"rec-match-badge {badge_class}")
+                    html.Div(
+                        [
+                            html.Div(
+                                badge_label,
+                                className=f"rec-match-badge {badge_class}"
+                            ),
+                            html.Span(
+                                evidence_label,
+                                className="ad-match-evidence",
+                                title="Evidence coverage, separate from compatibility"
+                            )
+                        ],
+                        className="ad-match-badge-stack"
+                    )
                 ]
             ),
             # 2. Prominent venue name
@@ -1069,6 +1113,7 @@ def build_recommendation_card(row, starting_location=None, comparison_store=None
                             html.Div(
                                 className="rec-directions-row",
                                 children=[transit_btn, driving_btn],
+                                **({"data-vlat": str(venue_lat), "data-vlon": str(venue_lon)} if (pd.notna(venue_lat) and pd.notna(venue_lon)) else {}),
                             ),
                             travel_comp_ui,
                         ],
@@ -1116,9 +1161,15 @@ def get_page_overview():
     return html.Div(
         id="page-overview-container",
         className="page-view-container",
+        style={"display": "none"},
         children=[
             # Top KPI metrics row
             html.Div(id="overview-kpis-container", className="kpi-grid"),
+            html.Div(
+                id="overview-selected-venue",
+                style={"display": "none"}
+            ),
+
 
             # Cross-filter toolbar
             html.Div(
@@ -1191,9 +1242,9 @@ def get_page_overview():
                         className="map-header",
                         children=[
                             html.Div([
-                                html.H3("NYC Nightlife Geospatial Centerpiece", className="card-title"),
+                                html.H3("Explore NYC Nightlife", className="card-title"),
                                 html.P(
-                                    "Interactive spatial distribution of 2,366 clean nightlife venues across Manhattan, Brooklyn, and Queens.",
+                                    "Discover nightlife across Manhattan, Brooklyn, and Queens. Select a venue to plan your night.",
                                     className="card-subtitle"
                                 )
                             ]),
@@ -1281,7 +1332,7 @@ def get_page_recs():
                         className="recs-section-block",
                         children=[
                             html.Div("1. What's your vibe tonight?", className="recs-question-title"),
-                            html.Div("Choose your primary nightlife energy for the evening (single selection):", className="recs-question-subtitle"),
+                            html.Div("Set the mood for your night.", className="recs-question-subtitle"),
                             dcc.RadioItems(
                                 id="recs-primary-vibe-radio",
                                 options=PRIMARY_VIBE_OPTIONS,
@@ -1361,10 +1412,10 @@ def get_page_recs():
                                         html.Div("Optional tags — select as many as you want", className="recs-question-subtitle")
                                     ]),
                                     html.Button(
-                                        "Clear",
+                                        "Reset Filters",
                                         id="recs-btn-clear-tags",
                                         className="btn-clear-tags",
-                                        title="Deselect all optional tags"
+                                        title="Reset borough, budget, and optional tags"
                                     )
                                 ]
                             ),
@@ -1378,7 +1429,7 @@ def get_page_recs():
                         ]
                     ),
 
-                    # 4. Separate Search & Collapsible Advanced Filters
+                    # 4. Separate Search & Collapsible More filters
                     html.Div(
                         className="recs-search-advanced-container recs-advanced-wrapper",
                         children=[
@@ -1392,7 +1443,7 @@ def get_page_recs():
                                         dcc.Input(
                                             id="recs-search-input",
                                             type="text",
-                                            placeholder="Search venue by name, keyword, or neighborhood...",
+                                            placeholder="Have somewhere in mind?",
                                             className="recs-compact-search-input search-input recs-search-input-field",
                                             debounce=True
                                         )
@@ -1416,6 +1467,7 @@ def get_page_recs():
                                                         options=[{"label": "All Neighborhoods", "value": "All"}],
                                                         value="All",
                                                         clearable=False,
+                                                        maxHeight=240,
                                                         placeholder="All Neighborhoods",
                                                         className="recs-compact-dropdown"
                                                     )
@@ -1609,8 +1661,8 @@ def get_page_recs():
                                 className="map-header",
                                 children=[
                                     html.Div([
-                                        html.H4("Recommended Spots Map", className="card-title"),
-                                        html.P("Geographic view of ranked recommendations", className="card-subtitle")
+                                        html.H4("Explore your matches.", className="card-title"),
+                                        html.P("Find your next favorite spot.", className="card-subtitle")
                                     ]),
                                     html.Div(id="recs-count-badge", className="kpi-badge green")
                                 ]
@@ -1630,7 +1682,7 @@ def get_page_recs():
                                 id="recs-results-header",
                                 className="recs-results-header",
                                 children=[
-                                    html.H3(["Your Night, ", html.Span("Matched.", className="brand-accent-text")], className="recs-results-title"),
+                                    html.H3("Your Night, Matched.", className="recs-results-title"),
                                     html.P(
                                         "Places that fit your vibe, picked from across NYC.",
                                         className="recs-results-subtitle"
@@ -1664,11 +1716,11 @@ def get_page_insights():
             # Header
             html.Div(
                 className="dash-card",
-                style={"padding": "16px 22px", "background": "linear-gradient(135deg, #161025 0%, #0F0918 100%)"},
+                style={"padding": "18px 22px", "background": "#15151b", "border": "1px solid #282832"},
                 children=[
-                    html.H3("NEIGHBORHOOD INSIGHTS & STRUCTURAL ANALYTICS", className="card-title"),
+                    html.H3("Neighborhood Insights", className="card-title"),
                     html.P(
-                        "Comparative analysis of nightlife clustering, category composition, and cross-borough structural patterns.",
+                        "Nightlife concentration, category mix, and borough distribution across Manhattan, Brooklyn, and Queens.",
                         className="card-subtitle"
                     )
                 ]
@@ -1692,7 +1744,10 @@ def get_page_insights():
                         ]
                     ),
                     html.Div(
-                        html.Span("Cross-referencing 2,366 OpenStreetMap nightlife records with NYC DCP official boundaries", style={"fontSize": "12px", "color": "#94A3B8"}),
+                        html.Span(
+                            f"Analytical dataset: {len(df_clean):,} NYC venues (Manhattan, Brooklyn & Queens) · Recommendation pool: {len(df_recs):,} venues",
+                            style={"fontSize": "12px", "color": "#94A3B8"}
+                        ),
                         style={"marginLeft": "auto"}
                     )
                 ]
@@ -1719,23 +1774,62 @@ def get_page_insights():
                             dcc.Graph(
                                 id="insights-catmix-chart",
                                 responsive=True,
-                                style={"height": "420px", "width": "100%"},
+                                style={"height": "356px", "width": "100%"},
                                 config={"displayModeBar": False, "responsive": True}
+                            ),
+                            html.Div(
+                                id="insights-catmix-legend",
+                                className="insights-catmix-legend",
+                                children=[
+                                    html.Div(
+                                        className="insights-catmix-legend-row",
+                                        children=[
+                                            html.Div(
+                                                className="insights-catmix-legend-item",
+                                                children=[
+                                                    html.Span(className="insights-catmix-swatch", style={"backgroundColor": color}),
+                                                    html.Span(cat, className="insights-catmix-label")
+                                                ]
+                                            )
+                                            for cat, color in row_items
+                                        ]
+                                    )
+                                    for row_items in (
+                                        sorted(dl.CATEGORY_COLORS.items())[:4],
+                                        sorted(dl.CATEGORY_COLORS.items())[4:],
+                                    )
+                                ]
                             )
                         ]
                     )
                 ]
             ),
 
-            # Charts Row 2: Manhattan vs. Brooklyn comparison
+            # Charts Row 2: NYC Nightlife by Borough (Donut) & Category Comparison
             html.Div(
-                className="dash-card",
+                className="two-col-layout insights-charts-grid",
                 children=[
-                    dcc.Graph(
-                        id="insights-borough-chart",
-                        responsive=True,
-                        style={"height": "350px", "width": "100%"},
-                        config={"displayModeBar": False, "responsive": True}
+                    html.Div(
+                        className="dash-card",
+                        children=[
+                            dcc.Graph(
+                                id="insights-borough-donut",
+                                responsive=True,
+                                style={"height": "350px", "width": "100%"},
+                                config={"displayModeBar": False, "responsive": True}
+                            )
+                        ]
+                    ),
+                    html.Div(
+                        className="dash-card",
+                        children=[
+                            dcc.Graph(
+                                id="insights-borough-chart",
+                                responsive=True,
+                                style={"height": "350px", "width": "100%"},
+                                config={"displayModeBar": False, "responsive": True}
+                            )
+                        ]
                     )
                 ]
             ),
@@ -1792,6 +1886,87 @@ def get_page_your_night():
 # -----------------------------------------------------------------------------
 # 6. APP MAIN LAYOUT SHELL
 # -----------------------------------------------------------------------------
+
+def get_page_home():
+    def card(id, title, subtitle, photo, cls="", action=""):
+        return html.Button([
+            html.Div(className="ad-home-photo " + photo),
+            html.Div([
+                html.Strong(title),
+                html.Small(subtitle),
+                html.Span(action, className="ad-editorial-link")
+            ], className="ad-home-copy")
+        ], id=id, className="ad-home-card " + cls)
+
+    boroughs = [
+        ("Manhattan", "Iconic & electric"),
+        ("Brooklyn", "Creative & underground"),
+        ("Queens", "Eclectic & local")
+    ]
+
+    return html.Div(
+        id="page-home-container",
+        className="ad-home",
+        children=[
+            html.Div([
+                html.Div(className="ad-home-photo ad-hero-photo"),
+                html.Div([
+                    html.Small("YOUR CITY. YOUR VIBE. YOUR NIGHT."),
+                    html.H2("The city is yours tonight."),
+                    html.P("From the first drink to the last dance."),
+                    html.Button(
+                        "Find My Night →",
+                        id="home-find",
+                        className="ad-home-cta"
+                    )
+                ], className="ad-hero-copy")
+            ], className="ad-home-hero"),
+
+            html.H3("What's your move?"),
+
+            html.Div([
+                card(
+                    "home-match",
+                    "Find your people.",
+                    "A night matched to your energy.",
+                    "ad-club-photo",
+                    action="Find Your Night →"
+                ),
+                card(
+                    "home-explore",
+                    "Go somewhere new.",
+                    "Find your next favorite spot.",
+                    "ad-bar-photo",
+                    action="Explore NYC →"
+                )
+            ], className="ad-home-two"),
+
+            html.H3("Three boroughs. Endless nights."),
+
+            html.Div([
+                card(
+                    "home-" + b.lower(),
+                    b,
+                    subtitle,
+                    "ad-" + b.lower() + "-photo",
+                    "ad-borough"
+                )
+                for b, subtitle in boroughs
+            ], className="ad-home-three"),
+
+            html.Button([
+                html.Div([
+                    html.Small("NO PLANS? NO PROBLEM."),
+                    html.Strong("Leave it to the night."),
+                    html.P("Surprise me with somewhere new.")
+                ]),
+                svg_icon("surprise_me", "ad-icon-dock")
+            ], id="home-surprise",
+               className="ad-home-surprise")
+        ]
+    )
+
+
 app.layout = html.Div(
     className="app-shell",
     children=[
@@ -1836,23 +2011,30 @@ app.layout = html.Div(
                         html.Div(
                             className="dock-menu",
                             children=[
+                                html.Button([html.Span("⌂", className="ad-home-nav-icon"), html.Span("Home", className="ad-nav-label")], id="dock-btn-home", className="dock-item active", title="Home"),
                                 html.Button(
-                                    svg_icon("folded_map", "ad-icon-dock"),
+                                    [svg_icon("folded_map", "ad-icon-dock"), html.Span("Explore", className="ad-nav-label")],
                                     id="dock-btn-overview",
-                                    className="dock-item active",
+                                    className="dock-item",
                                     title="Nightlife Overview (All 2,366 Venues)"
                                 ),
                                 html.Button(
-                                    svg_icon("dressy", "ad-icon-dock"),
+                                    [svg_icon("dressy", "ad-icon-dock"), html.Span("Find My Night", className="ad-nav-label")],
                                     id="dock-btn-recs",
                                     className="dock-item",
                                     title="Find Your Night (175 Verified Venues)"
                                 ),
                                 html.Button(
-                                    svg_icon("bar_chart", "ad-icon-dock"),
+                                    [svg_icon("bar_chart", "ad-icon-dock"), html.Span("Insights", className="ad-nav-label")],
                                     id="dock-btn-insights",
                                     className="dock-item",
                                     title="Neighborhood Insights & Analytics"
+                                ),
+                                html.Button(
+                                    [html.Span(className="ad-account-nav-icon"), html.Span("Account", className="ad-nav-label")],
+                                    id="dock-btn-account",
+                                    className="dock-item",
+                                    title="Account (Sign In / Register)"
                                 )
                             ]
                         ),
@@ -1867,13 +2049,23 @@ app.layout = html.Div(
                 html.Main(
                     className="main-stage",
                     children=[
+                        get_page_home(),
                         get_page_overview(),
                         get_page_recs(),
                         get_page_insights(),
-                        get_page_your_night()
+                        get_page_your_night(),
+                        auth_service.get_page_account()
                     ]
                 ),
                 dcc.Location(id="app-url", refresh=False),
+                dcc.Store(id="favorites-store", data=None),
+                dcc.Store(id="favorites-sync-dummy-store", data=0),
+                html.Div(id="favorites-guest-toast", className="fav-guest-toast", style={"display": "none"}),
+                dcc.Store(id="active-tab-store", storage_type="memory", data="home"),
+                html.Div(id="scroll-top-dummy", style={"display": "none"}),
+                html.Div(id="yn-loading-clear-dummy", style={"display": "none"}),
+                html.Div(id="location-cards-sync-dummy", style={"display": "none"}),
+                html.Div(id="url-sync-dummy", style={"display": "none"}),
                 dcc.Store(id="your-night-selection-store", storage_type="session", data=None),
                 dcc.Store(id="your-night-itinerary-store", storage_type="session", data=None),
                 dcc.Store(id="your-night-outfit-store", storage_type="session", data="gender_neutral"),
@@ -1890,58 +2082,195 @@ app.layout = html.Div(
 
 # Callback A: Navigation Tab Switching
 @app.callback(
+    Output("page-home-container", "style"),
+    Output("dock-btn-home", "className"),
     Output("page-overview-container", "style"),
     Output("page-recs-container", "style"),
     Output("page-insights-container", "style"),
     Output("page-your-night-container", "style"),
+    Output("page-account-container", "style"),
     Output("dock-btn-overview", "className"),
     Output("dock-btn-recs", "className"),
     Output("dock-btn-insights", "className"),
+    Output("dock-btn-account", "className"),
+    Output("active-tab-store", "data"),
+    Input("dock-btn-home", "n_clicks"),
+    Input("home-find", "n_clicks"),
+    Input("home-match", "n_clicks"),
+    Input("home-explore", "n_clicks"),
+    Input("home-manhattan", "n_clicks"),
+    Input("home-brooklyn", "n_clicks"),
+    Input("home-queens", "n_clicks"),
+    Input("home-surprise", "n_clicks"),
     Input("dock-btn-overview", "n_clicks"),
     Input("dock-btn-recs", "n_clicks"),
     Input("dock-btn-insights", "n_clicks"),
+    Input("dock-btn-account", "n_clicks"),
     Input("your-night-selection-store", "data"),
     Input("your-night-change-btn", "n_clicks"),
     Input("app-url", "search"),
     prevent_initial_call=False
 )
-def switch_active_tab(btn_ov, btn_recs, btn_ins, yn_data, yn_change_clicks, url_search=None):
+def switch_active_tab(home, find, match, explore, manhattan, brooklyn, queens, surprise, btn_ov, btn_recs, btn_ins, btn_acc, yn_data, yn_change_clicks, url_search=None):
     ctx = dash.callback_context
-    tab = "overview"
-    try:
-        if ctx.triggered:
-            trig = ctx.triggered[0]["prop_id"].split(".")[0]
-            if trig == "dock-btn-recs":
-                tab = "recs"
-            elif trig == "your-night-change-btn":
-                if not yn_change_clicks:
-                    return (dash.no_update,) * 7
-                tab = "recs"
-            elif trig == "dock-btn-insights":
-                tab = "insights"
-            elif trig == "dock-btn-overview":
-                tab = "overview"
-            elif trig == "your-night-selection-store" and yn_data and yn_data.get("venue_id"):
-                tab = "your_night"
-            elif trig == "app-url" and url_search and "spotify_auth=" in str(url_search) and yn_data and yn_data.get("venue_id"):
-                tab = "your_night"
-        elif url_search and "spotify_auth=" in str(url_search) and yn_data and yn_data.get("venue_id"):
-            tab = "your_night"
-    except Exception:
+    triggers = {item["prop_id"].split(".")[0]: item.get("value") for item in ctx.triggered}
+    tab = None
+    if triggers.get("dock-btn-home"):
+        tab = "home"
+    elif any(triggers.get(k) for k in ("dock-btn-recs", "home-find", "home-match", "home-surprise", "your-night-change-btn")):
+        tab = "recs"
+    elif triggers.get("dock-btn-insights"):
+        tab = "insights"
+    elif triggers.get("dock-btn-account"):
+        tab = "account"
+    elif any(triggers.get(k) for k in ("dock-btn-overview", "home-explore", "home-manhattan", "home-brooklyn", "home-queens")):
         tab = "overview"
+    elif "your-night-selection-store" in triggers and yn_data and yn_data.get("venue_id"):
+        tab = "your_night"
+    elif "app-url" in triggers or not ctx.triggered:
+        q = urllib.parse.parse_qs((url_search or "").lstrip("?"))
+        if q.get("night", [None])[0]:
+            # The dedicated URL loader will select the venue and navigate.
+            return (dash.no_update,) * 12
+        elif "spotify_auth" in q and yn_data and yn_data.get("venue_id"):
+            tab = "your_night"
+        else:
+            tab = {"explore": "overview", "recommendations": "recs", "insights": "insights", "account": "account"}.get(q.get("page", [""])[0], "home")
+    if tab is None:
+        return (dash.no_update,) * 12
 
     style_show = {"display": "flex", "flexDirection": "column", "gap": "16px", "width": "100%", "maxWidth": "100%", "minWidth": "0"}
     style_hide = {"display": "none"}
 
     return (
+        style_show if tab == "home" else style_hide,
+        "dock-item active" if tab == "home" else "dock-item",
         style_show if tab == "overview" else style_hide,
         style_show if tab == "recs" else style_hide,
         style_show if tab == "insights" else style_hide,
         style_show if tab == "your_night" else style_hide,
+        style_show if tab == "account" else style_hide,
         "dock-item active" if tab == "overview" else "dock-item",
         "dock-item active" if tab in ("recs", "your_night") else "dock-item",
-        "dock-item active" if tab == "insights" else "dock-item"
+        "dock-item active" if tab == "insights" else "dock-item",
+        "dock-item active" if tab == "account" else "dock-item",
+        tab
     )
+
+
+app.clientside_callback(
+    """
+    function(tab, selection) {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('spotify_auth')) return window.dash_clientside.no_update;
+        const next = new URL(url.pathname, url.origin);
+        if (tab === 'your_night' && selection && selection.venue_id) {
+            next.searchParams.set('night', selection.venue_id);
+            if (selection.primary_vibe) next.searchParams.set('vibe', selection.primary_vibe);
+            if (selection.optional_prefs && selection.optional_prefs.length) next.searchParams.set('prefs', selection.optional_prefs.join(','));
+            if (selection.shared_date) next.searchParams.set('date', selection.shared_date);
+            if (selection.shared_arrival) next.searchParams.set('arrival', selection.shared_arrival);
+        } else {
+            const pages = {overview:'explore', recs:'recommendations', insights:'insights'};
+            if (pages[tab]) next.searchParams.set('page', pages[tab]);
+        }
+        if (next.href !== url.href) window.history.replaceState(window.history.state, '', next.href);
+        return window.dash_clientside.no_update;
+    }
+    """,
+    Output("url-sync-dummy", "children"),
+    Input("active-tab-store", "data"),
+    State("your-night-selection-store", "data"),
+    prevent_initial_call=True
+)
+
+# Callback A1: Scroll Window to Top on Main Page Navigation or Venue Selection
+app.clientside_callback(
+    """
+    function(activeTab, selectionData) {
+        // Only skip scroll-to-top on the single return from Spotify OAuth
+        var isSpotifyReturn = false;
+        try {
+            isSpotifyReturn = (sessionStorage.getItem('ad_spotify_scroll_mix') === '1');
+        } catch (err) {}
+        if (!isSpotifyReturn && window.location.search.indexOf('spotify_auth=') !== -1) {
+            isSpotifyReturn = true;
+        }
+        if (isSpotifyReturn && activeTab === 'your_night') {
+            return window.dash_clientside.no_update;
+        }
+        // Execute scroll to top when switching main pages or selecting a new venue
+        try {
+            window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+            document.documentElement.scrollTop = 0;
+            document.body.scrollTop = 0;
+            const mainStage = document.querySelector('.main-stage') || document.querySelector('.dashboard-body');
+            if (mainStage) {
+                mainStage.scrollTop = 0;
+            }
+        } catch (e) {
+            window.scrollTo(0, 0);
+        }
+        return window.dash_clientside.no_update;
+    }
+    """,
+    Output("scroll-top-dummy", "children"),
+    Input("active-tab-store", "data"),
+    Input("your-night-selection-store", "data"),
+    prevent_initial_call=True
+)
+
+
+app.clientside_callback(
+    """
+    function(ynChildren) {
+        const content = document.getElementById('your-night-content');
+        const container = document.getElementById('page-your-night-container');
+        if (content) content.classList.remove('yn-is-loading');
+        if (container) container.classList.remove('yn-container-loading');
+        if (window._ynLoadingTimer) {
+            clearTimeout(window._ynLoadingTimer);
+            window._ynLoadingTimer = null;
+        }
+        var shouldScrollMix = (window.location.search.indexOf('spotify_auth=') !== -1);
+        try {
+            if (sessionStorage.getItem('ad_spotify_scroll_mix') === '1') {
+                shouldScrollMix = true;
+                sessionStorage.removeItem('ad_spotify_scroll_mix');
+            }
+        } catch (err) {}
+        if (shouldScrollMix) {
+            // Consume spotify_auth from URL so subsequent venue selections scroll to top
+            try {
+                var u = new URL(window.location.href);
+                if (u.searchParams.has('spotify_auth')) {
+                    u.searchParams.delete('spotify_auth');
+                    u.searchParams.delete('reason');
+                    window.history.replaceState(window.history.state, '', u.pathname + (u.search || ''));
+                }
+            } catch (err) {}
+            setTimeout(function() {
+                const mixCard = document.querySelector('.yn-mix-card');
+                if (mixCard) {
+                    mixCard.scrollIntoView({ behavior: 'auto', block: 'center' });
+                }
+                document.documentElement.classList.remove('ad-spotify-returning');
+            }, 40);
+        } else {
+            document.documentElement.classList.remove('ad-spotify-returning');
+        }
+        return window.dash_clientside.no_update;
+    }
+    """,
+    Output("yn-loading-clear-dummy", "children"),
+    Input("your-night-content", "children"),
+    prevent_initial_call=True
+)
+
+
+@app.callback(Output("recs-primary-vibe-radio", "value"), Input("home-surprise", "n_clicks"), prevent_initial_call=True)
+def home_surprise(n):
+    return "surprise_me" if n else no_update
 
 
 # Callback B: Dynamic Neighborhood Dropdown for Overview Page
@@ -1966,12 +2295,15 @@ def update_overview_neighborhood_options(borough):
     Output("overview-neighborhood-filter", "value"),
     Output("overview-borough-filter", "value"),
     Output("overview-search-input", "value"),
+    Input("home-manhattan", "n_clicks"),
+    Input("home-brooklyn", "n_clicks"),
+    Input("home-queens", "n_clicks"),
     Input("overview-reset-btn", "n_clicks"),
     Input("overview-category-chart", "clickData"),
     Input("overview-neighborhood-chart", "clickData"),
     prevent_initial_call=True
 )
-def sync_overview_filters(reset_clicks, cat_click, neigh_click):
+def sync_overview_filters(manhattan, brooklyn, queens, reset_clicks, cat_click, neigh_click):
     ctx = dash.callback_context
     try:
         if not ctx.triggered:
@@ -1979,6 +2311,8 @@ def sync_overview_filters(reset_clicks, cat_click, neigh_click):
 
         trig_id = ctx.triggered[0]["prop_id"].split(".")[0]
 
+        if trig_id in ("home-manhattan", "home-brooklyn", "home-queens"):
+            return "All", "All", trig_id.split("-")[1].title(), ""
         if trig_id == "overview-reset-btn":
             return "All", "All", "All", ""
 
@@ -2023,31 +2357,37 @@ def render_overview(borough, category, neighborhood, search):
     q_count = len(filtered[filtered["borough"] == "Queens"])
     v_count = len(filtered[filtered["classification_status"] == "verified"])
 
+    category_count = filtered["primary_category"].nunique()
+    borough_count = filtered["borough"].nunique()
+
     kpi_cards = [
         build_kpi_card(
             total_venues,
-            "Total Filtered Venues",
-            f"{total_venues / 2366 * 100:.1f}% of NYC total" if total_venues else "0%"
+            "Total Venues",
+            f"Across {borough_count} boroughs"
         ),
         build_kpi_card(
             m_count,
-            "Manhattan Venues",
-            f"{m_count / total_venues * 100:.1f}% of filtered" if total_venues else "0%"
+            "Manhattan",
+            f"{m_count / total_venues * 100:.1f}% of venues"
+            if total_venues else "0%"
         ),
         build_kpi_card(
             b_count,
-            "Brooklyn Venues",
-            f"{b_count / total_venues * 100:.1f}% of filtered" if total_venues else "0%"
+            "Brooklyn",
+            f"{b_count / total_venues * 100:.1f}% of venues"
+            if total_venues else "0%"
         ),
         build_kpi_card(
             q_count,
-            "Queens Venues",
-            f"{q_count / total_venues * 100:.1f}% of filtered" if total_venues else "0%"
+            "Queens",
+            f"{q_count / total_venues * 100:.1f}% of venues"
+            if total_venues else "0%"
         ),
         build_kpi_card(
-            v_count,
-            "Verified Metadata",
-            f"{v_count / total_venues * 100:.1f}% verified" if total_venues else "0%",
+            category_count,
+            "Nightlife Categories",
+            "Find your vibe",
             is_green=True
         )
     ]
@@ -2079,13 +2419,13 @@ def render_overview(borough, category, neighborhood, search):
         filtered_with_hover = filtered.copy()
         filtered_with_hover["custom_tooltip"] = filtered_with_hover.apply(build_overview_map_tooltip, axis=1)
 
-        fig_map = px.scatter_map(
+        fig_map = _safe_plotly(px.scatter_map, 
             filtered_with_hover,
             lat="latitude",
             lon="longitude",
             color="primary_category",
             color_discrete_map=dl.CATEGORY_COLORS,
-            custom_data=["custom_tooltip"],
+            custom_data=["custom_tooltip", "id"],
             zoom=map_zoom,
             center=map_center,
             map_style="carto-darkmatter"
@@ -2130,7 +2470,7 @@ def render_overview(borough, category, neighborhood, search):
     cat_counts.columns = ["primary_category", "count"]
     cat_counts = cat_counts.sort_values(by="count", ascending=True)
 
-    fig_cat = px.bar(
+    fig_cat = _safe_plotly(px.bar, 
         cat_counts,
         x="count",
         y="primary_category",
@@ -2160,7 +2500,7 @@ def render_overview(borough, category, neighborhood, search):
     neigh_counts.columns = ["neighborhood", "count"]
     neigh_counts = neigh_counts.sort_values(by="count", ascending=True)
 
-    fig_neigh = px.bar(
+    fig_neigh = _safe_plotly(px.bar, 
         neigh_counts,
         x="count",
         y="neighborhood",
@@ -2183,6 +2523,21 @@ def render_overview(borough, category, neighborhood, search):
         font=dict(family="Plus Jakarta Sans, sans-serif")
     )
 
+
+    # AfterDark neighborhood chart spacing
+    fig_neigh.update_layout(
+        autosize=True,
+        margin=dict(l=15, r=45, t=10, b=35)
+    )
+    fig_neigh.update_yaxes(automargin=True)
+    fig_neigh.update_xaxes(automargin=True)
+
+    for trace in fig_neigh.data:
+        if trace.type == "bar" and trace.x is not None:
+            values = [float(v) for v in trace.x if v is not None]
+            if values:
+                fig_neigh.update_xaxes(range=[0, max(values) * 1.18])
+            trace.update(cliponaxis=False)
     return kpi_cards, fig_map, count_badge_text, fig_cat, fig_neigh
 
 
@@ -2250,36 +2605,70 @@ app.clientside_callback(
             };
         }
         return new Promise(function(resolve) {
+            var btn = document.getElementById('plan-night-use-geo-btn');
+            var prevHtml = btn ? btn.innerHTML : null;
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Acquiring location...';
+            }
+            var finish = function(payload) {
+                if (btn) {
+                    btn.disabled = false;
+                    if (prevHtml !== null) btn.innerHTML = prevHtml;
+                }
+                resolve(payload);
+            };
+            var okPayload = function(pos) {
+                return {
+                    source: "browser_geolocation",
+                    display_label: "Current Location",
+                    resolved_coords: { lat: pos.coords.latitude, lon: pos.coords.longitude },
+                    validation_status: "valid",
+                    message: "Browser location resolved successfully."
+                };
+            };
+            var errPayload = function(err) {
+                var msg = "Location request failed.";
+                if (err && err.code === 1) {
+                    msg = "Location permission denied. Please allow location permissions in your browser or enter an address below.";
+                } else if (err && err.code === 2) {
+                    msg = "Location information unavailable. Please enter an address below.";
+                } else if (err && err.code === 3) {
+                    msg = "Location request timed out. Please try again or enter an address below.";
+                }
+                return {
+                    source: "browser_geolocation",
+                    display_label: "Current Location",
+                    resolved_coords: null,
+                    validation_status: "error",
+                    message: msg
+                };
+            };
+
             navigator.geolocation.getCurrentPosition(
                 function(pos) {
-                    var lat = pos.coords.latitude;
-                    var lon = pos.coords.longitude;
-                    resolve({
-                        source: "browser_geolocation",
-                        display_label: "Current Location",
-                        resolved_coords: { lat: lat, lon: lon },
-                        validation_status: "valid",
-                        message: "Browser location resolved successfully."
-                    });
+                    if (pos && pos.coords && pos.coords.accuracy && pos.coords.accuracy > 5000) {
+                        navigator.geolocation.getCurrentPosition(
+                            function(hiPos) { finish(okPayload(hiPos)); },
+                            function() { finish(okPayload(pos)); },
+                            { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+                        );
+                    } else {
+                        finish(okPayload(pos));
+                    }
                 },
                 function(err) {
-                    var msg = "Location request failed.";
-                    if (err.code === 1) {
-                        msg = "Location permission denied. Please allow location permissions in your browser or enter an address below.";
-                    } else if (err.code === 2) {
-                        msg = "Location information unavailable. Please enter an address below.";
-                    } else if (err.code === 3) {
-                        msg = "Location request timed out. Please try again or enter an address below.";
+                    if (err && err.code === 1) {
+                        finish(errPayload(err));
+                        return;
                     }
-                    resolve({
-                        source: "browser_geolocation",
-                        display_label: "Current Location",
-                        resolved_coords: null,
-                        validation_status: "error",
-                        message: msg
-                    });
+                    navigator.geolocation.getCurrentPosition(
+                        function(hiPos) { finish(okPayload(hiPos)); },
+                        function(hiErr) { finish(errPayload(hiErr || err)); },
+                        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+                    );
                 },
-                { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+                { enableHighAccuracy: false, timeout: 4000, maximumAge: 300000 }
             );
         });
     }
@@ -2454,25 +2843,50 @@ def update_plan_night_status_display(location_data):
         return content, {"display": "inline-flex"}
 
 
+
+from functools import lru_cache
+
+@lru_cache(maxsize=32)
+def _cached_recommendations(
+    borough, neighborhood, category, vibes,
+    search, price_level, primary_vibe,
+    optional_prefs, surprise_seed
+):
+    return dl.compute_recommendations(
+        df_recs,
+        borough=borough,
+        neighborhood=neighborhood,
+        category=category,
+        selected_vibes=list(vibes) if vibes is not None else None,
+        search_text=search,
+        price_level=price_level,
+        primary_vibe=primary_vibe,
+        optional_prefs=list(optional_prefs) if optional_prefs is not None else None,
+        surprise_seed=surprise_seed
+    ).head(40).copy()
+
+
 # Callback G: Render Recommendations (Map, Count Badge, Venue Cards)
 @app.callback(
     Output("recs-map", "figure"),
     Output("recs-count-badge", "children"),
     Output("recs-cards-container", "children"),
-    Input("recs-borough-filter", "value"),
-    Input("recs-neighborhood-filter", "value"),
-    Input("recs-category-filter", "value"),
-    Input("recs-vibe-checklist", "value"),
-    Input("recs-search-input", "value"),
-    Input("recs-price-filter", "value"),
+    State("recs-borough-filter", "value"),
+    State("recs-neighborhood-filter", "value"),
+    State("recs-category-filter", "value"),
+    State("recs-vibe-checklist", "value"),
+    State("recs-search-input", "value"),
+    State("recs-price-filter", "value"),
     Input("plan-night-location-store", "data"),
     Input("travel-comparison-store", "data"),
-    Input("recs-primary-vibe-radio", "value"),
-    Input("recs-optional-preferences", "value"),
+    State("recs-primary-vibe-radio", "value"),
+    State("recs-optional-preferences", "value"),
     Input("recs-surprise-seed-store", "data"),
-    Input("recs-btn-find-night", "n_clicks")
+    Input("recs-btn-find-night", "n_clicks"),
+    State("favorites-store", "data"),
+    State("recs-cards-container", "children"),
 )
-def render_recommendations(borough="All", neighborhood="All", category="All", vibes=None, search="", price_level="All", location_data=None, comparison_data=None, primary_vibe=None, optional_prefs=None, surprise_seed=0, n_clicks_find=None):
+def render_recommendations(borough="All", neighborhood="All", category="All", vibes=None, search="", price_level="All", location_data=None, comparison_data=None, primary_vibe=None, optional_prefs=None, surprise_seed=0, n_clicks_find=None, favorite_ids=None, existing_cards=None):
     # Determine primary vibe vs legacy checklist
     # In live Dash, primary_vibe comes from recs-primary-vibe-radio ('dance_party', etc.)
     # In legacy unit tests, primary_vibe is None, and vibes is explicitly passed (e.g. ['dancing'])
@@ -2483,18 +2897,17 @@ def render_recommendations(borough="All", neighborhood="All", category="All", vi
         effective_primary = primary_vibe or "dance_party"
         effective_vibes = None
 
-    recs_df = dl.compute_recommendations(
-        df_recs,
-        borough=borough,
-        neighborhood=neighborhood,
-        category=category,
-        selected_vibes=effective_vibes,
-        search_text=search,
-        price_level=price_level,
-        primary_vibe=effective_primary,
-        optional_prefs=optional_prefs,
-        surprise_seed=surprise_seed or 0
-    )
+    recs_df = _cached_recommendations(
+        borough,
+        neighborhood,
+        category,
+        tuple(effective_vibes) if effective_vibes is not None else None,
+        search,
+        price_level,
+        effective_primary,
+        tuple(optional_prefs) if optional_prefs is not None else None,
+        surprise_seed or 0
+    ).copy()
 
     top_recs_df = recs_df.head(40)
     match_count = len(top_recs_df)
@@ -2537,9 +2950,12 @@ def render_recommendations(borough="All", neighborhood="All", category="All", vi
     except Exception:
         triggered_id = None
 
-    if triggered_id in ("plan-night-location-store", "travel-comparison-store"):
+    if triggered_id == "plan-night-location-store" and existing_cards:
+        return no_update, no_update, no_update
+
+    if triggered_id == "travel-comparison-store":
         cards = [
-            build_recommendation_card(row, starting_location=location_data, comparison_store=comparison_data, rank=idx + 1)
+            build_recommendation_card(row, starting_location=location_data, comparison_store=comparison_data, rank=idx + 1, favorite_ids=favorite_ids)
             for idx, (_, row) in enumerate(top_recs_df.iterrows())
         ]
         return no_update, no_update, cards
@@ -2553,7 +2969,7 @@ def render_recommendations(borough="All", neighborhood="All", category="All", vi
     recs_df_with_hover["venue_id"] = recs_df_with_hover["id"].astype(str)
     recs_df_with_hover["safe_id"] = recs_df_with_hover["id"].astype(str).str.replace("/", "_").str.replace("\\", "_")
 
-    fig_map = px.scatter_map(
+    fig_map = _safe_plotly(px.scatter_map, 
         recs_df_with_hover,
         lat="latitude",
         lon="longitude",
@@ -2616,7 +3032,7 @@ def render_recommendations(borough="All", neighborhood="All", category="All", vi
 
     # Render top 40 cards with starting location direction buttons, comparison tiles, and rank badges
     cards = [
-        build_recommendation_card(row, starting_location=location_data, comparison_store=comparison_data, rank=idx + 1)
+        build_recommendation_card(row, starting_location=location_data, comparison_store=comparison_data, rank=idx + 1, favorite_ids=favorite_ids)
         for idx, (_, row) in enumerate(top_recs_df.iterrows())
     ]
 
@@ -2624,75 +3040,6 @@ def render_recommendations(borough="All", neighborhood="All", category="All", vi
 
 
 # Callback G4: Handle Travel Time Comparison Clicks (Request Management & Cost Protection)
-@app.callback(
-    Output("travel-comparison-store", "data"),
-    Input({"type": "btn-compare-travel", "index": dash.ALL}, "n_clicks"),
-    Input("plan-night-location-store", "data"),
-    State("travel-comparison-store", "data"),
-    prevent_initial_call=True
-)
-def handle_compare_travel_click(n_clicks_list, starting_location, current_comparison_data):
-    try:
-        triggered = ctx.triggered_id
-    except Exception:
-        triggered = None
-
-    # Invalidate comparisons whenever starting location changes, updates, or clears
-    if triggered == "plan-night-location-store":
-        return {}
-
-    if not isinstance(triggered, dict) or triggered.get("type") != "btn-compare-travel":
-        return no_update
-
-    # Prevent accidental firing when no clicks actually occurred
-    if not n_clicks_list or not any(c for c in n_clicks_list if c is not None and c > 0):
-        return no_update
-
-    venue_id = str(triggered.get("index", ""))
-    if not venue_id:
-        return no_update
-
-    if not starting_location or starting_location.get("validation_status") != "valid":
-        return no_update
-
-    coords = starting_location.get("resolved_coords")
-    if not coords or "lat" not in coords or "lon" not in coords:
-        return no_update
-
-    orig_lat = coords["lat"]
-    orig_lon = coords["lon"]
-
-    # Locate destination venue coordinates
-    venue_rows = df_recs[df_recs["id"].astype(str) == venue_id]
-    if venue_rows.empty:
-        return no_update
-
-    venue_row = venue_rows.iloc[0]
-    dest_lat = venue_row.get("latitude")
-    dest_lon = venue_row.get("longitude")
-
-    if pd.isna(dest_lat) or pd.isna(dest_lon):
-        return no_update
-
-    comparison_data = dict(current_comparison_data or {})
-    cache_key = f"{venue_id}_{orig_lat:.4f}_{orig_lon:.4f}"
-
-    # Deduplication: return existing cached comparison without making requests
-    if cache_key in comparison_data:
-        return no_update
-
-    # Safe call to routing_service (provider gate enforced; max 2 requests per comparison)
-    result = routing_service.compare_travel_times(
-        origin=(orig_lat, orig_lon),
-        destination=(dest_lat, dest_lon),
-        departure_time="now"
-    )
-
-    result["origin"] = {"lat": orig_lat, "lon": orig_lon}
-    comparison_data[venue_id] = result
-    comparison_data[cache_key] = result
-
-    return comparison_data
 
 
 # Callback G6: Toggle Surprise Controls Visibility based on Primary Vibe Radio
@@ -2881,16 +3228,22 @@ app.clientside_callback(
 )
 
 
-# Callback G9: Clear Optional Tags Button
+# Callback G9: Reset All Filters Button
 @app.callback(
+    Output("recs-borough-filter", "value"),
+    Output("recs-price-filter", "value"),
     Output("recs-optional-preferences", "value"),
+    Output("recs-search-input", "value"),
+    Output("recs-neighborhood-filter", "value"),
+    Output("recs-category-filter", "value"),
+    Output("recs-vibe-checklist", "value"),
     Input("recs-btn-clear-tags", "n_clicks"),
     prevent_initial_call=True
 )
 def clear_optional_tags(n_clicks):
     if n_clicks:
-        return []
-    return dash.no_update
+        return "All", "All", [], "", "All", "All", []
+    return (dash.no_update,) * 7
 
 
 # Callback H: Render Neighborhood Insights
@@ -2898,73 +3251,83 @@ def clear_optional_tags(n_clicks):
     Output("insights-density-chart", "figure"),
     Output("insights-catmix-chart", "figure"),
     Output("insights-borough-chart", "figure"),
+    Output("insights-borough-donut", "figure"),
     Input("insights-borough-filter", "value")
 )
 def render_insights(borough):
     summary = dl.get_neighborhood_summary(df_clean, borough=borough)
+    borough_label = "All Boroughs" if (not borough or borough == "All") else str(borough)
+    hover_style = dict(
+        bgcolor="#17171f",
+        bordercolor="#7837B8",
+        font=dict(color="#F5F5F7", size=12, family="Plus Jakarta Sans, sans-serif")
+    )
 
     # 1. Density Chart (Top 15 Hubs)
     top_n = summary["top_neighborhoods"].sort_values(by="venue_count", ascending=True)
-    fig_density = px.bar(
+    fig_density = _safe_plotly(
+        px.bar,
         top_n,
         x="venue_count",
         y="neighborhood",
         orientation="h",
         text="venue_count",
-        title=f"Top 15 Nightlife Corridors ({borough})"
+        title=f"Top 15 Nightlife Neighborhoods ({borough_label})"
     )
     fig_density.update_traces(
-        marker=dict(color="#A855F7", line=dict(color="#C084FC", width=1)),
+        marker=dict(color="#884ce8", line=dict(width=0)),
         textposition="outside",
-        textfont=dict(color="#F8FAFC", size=11),
-        cliponaxis=False
+        textfont=dict(color="#E2E8F0", size=11),
+        cliponaxis=False,
+        hoverinfo="skip",
+        hovertemplate=None
     )
     fig_density.update_layout(
         autosize=True,
+        bargap=0.28,
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        margin=dict(l=10, r=40, t=44, b=10),
+        margin=dict(l=12, r=42, t=48, b=16),
         title=dict(x=0, xanchor="left"),
-        title_font=dict(color="#F8FAFC", size=14, family="Plus Jakarta Sans"),
-        xaxis=dict(showgrid=True, gridcolor="rgba(168, 85, 247, 0.1)", color="#94A3B8", title=None),
-        yaxis=dict(color="#F8FAFC", title=None, tickfont=dict(size=11)),
+        title_font=dict(color="#F5F5F7", size=15, family="Plus Jakarta Sans, sans-serif"),
+        xaxis=dict(showgrid=True, gridcolor="rgba(255, 255, 255, 0.06)", zeroline=False, color="#94A3B8", title=None),
+        yaxis=dict(automargin=True, color="#E2E8F0", title=None, tickfont=dict(size=11.5)),
         font=dict(family="Plus Jakarta Sans, sans-serif")
     )
 
     # 2. Category Mix across top neighborhoods
     cat_mix = summary["cat_mix"]
-    fig_mix = px.bar(
+    fig_mix = _safe_plotly(
+        px.bar,
         cat_mix,
         x="count",
         y="neighborhood",
         color="primary_category",
         orientation="h",
         color_discrete_map=dl.CATEGORY_COLORS,
-        title="Nightlife Category Breakdown across Core Hubs",
+        title="Category Mix in Top Neighborhoods",
         barmode="stack"
+    )
+    fig_mix.update_traces(
+        marker_line_width=0,
+        hovertemplate="<b>%{y}</b> · %{fullData.name} | %{x:,} venues<extra></extra>",
+        hoverlabel=hover_style
     )
     fig_mix.update_layout(
         autosize=True,
+        bargap=0.28,
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        margin=dict(l=10, r=20, t=44, b=70),
+        margin=dict(l=12, r=20, t=48, b=20),
         title=dict(x=0, xanchor="left"),
-        title_font=dict(color="#F8FAFC", size=14, family="Plus Jakarta Sans"),
-        legend_title_text="",
-        legend=dict(
-            title=dict(text=""),
-            orientation="h",
-            yanchor="top",
-            y=-0.12,
-            xanchor="center",
-            x=0.5,
-            font=dict(color="#F8FAFC", size=10)
-        ),
-        xaxis=dict(showgrid=True, gridcolor="rgba(168, 85, 247, 0.1)", color="#94A3B8", title=None),
+        title_font=dict(color="#F5F5F7", size=15, family="Plus Jakarta Sans, sans-serif"),
+        showlegend=False,
+        xaxis=dict(showgrid=True, gridcolor="rgba(255, 255, 255, 0.06)", zeroline=False, color="#94A3B8", title=None),
         yaxis=dict(
-            color="#F8FAFC",
+            automargin=True,
+            color="#E2E8F0",
             title=None,
-            tickfont=dict(size=11),
+            tickfont=dict(size=11.5),
             categoryorder="array",
             categoryarray=top_n["neighborhood"].tolist()
         ),
@@ -2973,45 +3336,159 @@ def render_insights(borough):
 
     # 3. Manhattan vs. Brooklyn vs. Queens Comparison
     boro_summary = summary["boro_summary"]
-    fig_boro = px.bar(
+    is_single_boro = bool(borough and borough != "All")
+    if is_single_boro:
+        boro_summary = boro_summary[boro_summary["borough"] == borough]
+    fig_boro_title = f"Venues by Category ({borough})" if is_single_boro else "Venues by Category & Borough"
+    fig_boro = _safe_plotly(
+        px.bar,
         boro_summary,
         x="primary_category",
         y="count",
         color="borough",
+        text="count",
         barmode="group",
         color_discrete_map={"Manhattan": "#A855F7", "Brooklyn": "#A8FF60", "Queens": "#38BDF8"},
-        title="Borough Comparison: Manhattan, Brooklyn & Queens Nightlife Landscape"
+        title=fig_boro_title
+    )
+    fig_boro.update_traces(
+        marker_line_width=0,
+        textposition="outside",
+        textfont=dict(color="#CBD5E1", size=10),
+        cliponaxis=False,
+        hoverinfo="skip",
+        hovertemplate=None
     )
     fig_boro.update_layout(
         autosize=True,
+        bargap=0.34 if is_single_boro else 0.24,
+        bargroupgap=0.12,
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        margin=dict(l=10, r=20, t=44, b=10),
+        margin=dict(l=16, r=20, t=58, b=48),
         title=dict(x=0, xanchor="left"),
-        title_font=dict(color="#F8FAFC", size=14, family="Plus Jakarta Sans"),
+        title_font=dict(color="#F5F5F7", size=15, family="Plus Jakarta Sans, sans-serif"),
         legend_title_text="",
         legend=dict(
             title=dict(text=""),
             orientation="h",
-            yanchor="top",
-            y=1.12,
+            yanchor="bottom",
+            y=1.02,
             xanchor="right",
             x=1,
-            font=dict(color="#F8FAFC", size=11)
+            font=dict(color="#E2E8F0", size=11)
         ),
-        xaxis=dict(showgrid=False, color="#F8FAFC", title=None, tickangle=-15, tickfont=dict(size=10)),
-        yaxis=dict(showgrid=True, gridcolor="rgba(168, 85, 247, 0.1)", color="#94A3B8", title=None),
+        xaxis=dict(automargin=True, showgrid=False, color="#E2E8F0", title=None, tickangle=-12, tickfont=dict(size=11)),
+        yaxis=dict(automargin=True, autorange=True, showgrid=True, gridcolor="rgba(255, 255, 255, 0.06)", zeroline=False, color="#94A3B8", title=None),
         font=dict(family="Plus Jakarta Sans, sans-serif")
     )
 
-    return fig_density, fig_mix, fig_boro
+    # 4. NYC Nightlife by Borough Donut Chart
+    boro_order = ["Manhattan", "Brooklyn", "Queens"]
+    boro_color_map = {"Manhattan": "#A855F7", "Brooklyn": "#A8FF60", "Queens": "#38BDF8"}
+    boro_vc = df_clean["borough"].value_counts()
+    donut_labels = [b for b in boro_order if b in boro_vc.index]
+    donut_values = [int(boro_vc[b]) for b in donut_labels]
+    donut_colors = [boro_color_map[b] for b in donut_labels]
+    donut_pulls = [0.06 if (borough and borough != "All" and b == borough) else 0.0 for b in donut_labels]
+    total_active = sum(donut_values)
+
+    fig_donut = go.Figure(
+        data=[
+            go.Pie(
+                labels=donut_labels,
+                values=donut_values,
+                hole=0.60,
+                sort=False,
+                pull=donut_pulls,
+                marker=dict(colors=donut_colors, line=dict(color="#15151b", width=2)),
+                textinfo="label+value+percent",
+                textposition="outside",
+                textfont=dict(color="#E2E8F0", size=11),
+                hovertemplate="<b>%{label}</b> | %{value:,} venues (%{percent})<extra></extra>",
+                hoverlabel=hover_style,
+            )
+        ]
+    )
+    fig_donut.update_layout(
+        autosize=True,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        margin=dict(l=16, r=16, t=52, b=20),
+        title=dict(text="NYC Nightlife by Borough", x=0, xanchor="left"),
+        title_font=dict(color="#F5F5F7", size=15, family="Plus Jakarta Sans, sans-serif"),
+        showlegend=False,
+        annotations=[
+            dict(
+                text=f"<b>{total_active:,}</b><br><span style='font-size:11px;color:#94A3B8'>Active Venues</span>",
+                x=0.5,
+                y=0.5,
+                font=dict(size=20, color="#F5F5F7", family="Plus Jakarta Sans, sans-serif"),
+                showarrow=False,
+            )
+        ],
+        font=dict(family="Plus Jakarta Sans, sans-serif"),
+    )
+
+    return fig_density, fig_mix, fig_boro, fig_donut
 
 
-# Callback I: Save Selected Venue & Preferences to Session Store + Generate Initial Mix
+@app.callback(
+    Output("insights-borough-filter", "value"),
+    Input("insights-borough-donut", "clickData"),
+    State("insights-borough-filter", "value"),
+    prevent_initial_call=True,
+)
+def sync_insights_borough_from_donut(click_data, current_borough):
+    if not click_data or not click_data.get("points"):
+        return no_update
+    clicked = click_data["points"][0].get("label")
+    if clicked not in ("Manhattan", "Brooklyn", "Queens"):
+        return no_update
+    return "All" if clicked == current_borough else clicked
+
+
+# AfterDark URL routing v4
 @app.callback(
     Output("your-night-selection-store", "data"),
     Output("your-night-playlist-store", "data"),
     Output("your-night-spotify-save-store", "data"),
+    Input("app-url", "href"),
+    prevent_initial_call=False
+)
+def load_shared_night(href):
+    q = urllib.parse.parse_qs(urllib.parse.urlsplit(href or "").query)
+    vid = q.get("night", [""])[0]
+    if not vid:
+        return no_update, no_update, no_update
+    match = df_recs[df_recs["id"].astype(str) == vid]
+    if match.empty:
+        return no_update, no_update, no_update
+    pv = q.get("vibe", ["social_lively"])[0]
+    if pv not in dl.PRIMARY_VIBES:
+        pv = "social_lively"
+    allowed = {t["id"] for t in dl.TARGET_10_OPTIONAL_TAGS}
+    opts = [x for x in q.get("prefs", [""])[0].split(",") if x in allowed]
+    import datetime as _dt
+    try:
+        date = _dt.date.fromisoformat(q.get("date", [""])[0]).isoformat()
+    except ValueError:
+        date = None
+    arrival = q.get("arrival", [""])[0]
+    try:
+        arrival = _dt.time.fromisoformat(arrival).strftime("%H:%M")
+    except ValueError:
+        arrival = None
+    sel = {"venue_id": vid, "primary_vibe": pv, "optional_prefs": opts,
+           "borough": "All", "price_level": "All", "ts": time.time(),
+           "shared_date": date, "shared_arrival": arrival}
+    return sel, playlist_service.generate_playlist(match.iloc[0], primary_vibe=pv, optional_prefs=opts, seed=0), None
+
+# Callback I: Save Selected Venue & Preferences to Session Store + Generate Initial Mix
+@app.callback(
+    Output("your-night-selection-store", "data", allow_duplicate=True),
+    Output("your-night-playlist-store", "data", allow_duplicate=True),
+    Output("your-night-spotify-save-store", "data", allow_duplicate=True),
     Input({"type": "btn-make-my-night", "index": dash.ALL}, "n_clicks"),
     State("recs-primary-vibe-radio", "value"),
     State("recs-optional-preferences", "value"),
@@ -3026,8 +3503,39 @@ def select_your_night(n_clicks_list, primary_vibe, optional_prefs, borough, pric
     if not isinstance(triggered, dict) or "index" not in triggered:
         return no_update, no_update, no_update
     vid = str(triggered["index"])
+
+    if not ctx.triggered or not ctx.triggered[0].get("value"):
+        return no_update, no_update, no_update
+
+    from_explore = vid.startswith("explore:")
+    from_fav = vid.startswith("fav:")
+
+    if from_explore or from_fav:
+        vid = vid.split(":", 1)[1]
+
     pv = primary_vibe or "dance_party"
     opts = optional_prefs or []
+
+    if from_explore:
+        match = df_recs[df_recs["id"].astype(str) == vid]
+
+        if match.empty:
+            return no_update, no_update, no_update
+
+        selected_category = str(match.iloc[0].get("primary_category", ""))
+
+        pv = {
+            "Nightclub": "dance_party",
+            "Casual Bar/Pub": "social_lively",
+            "Cocktail/Lounge": "chill_cocktails",
+            "Live Music": "live_music",
+            "Rooftop": "chill_cocktails",
+            "Entertainment/Activity": "social_lively"
+        }.get(selected_category, "social_lively")
+
+        opts = []
+        borough = str(match.iloc[0].get("borough", "All"))
+        price_level = "All"
     sel = {
         "venue_id": vid,
         "primary_vibe": pv,
@@ -3114,6 +3622,7 @@ def _build_outfit_body_ui(outfit):
         )
     return html.Div(
         children=[
+            html.Div([html.Div("THE LOOK", className="yn-hero-eyebrow"), html.H3(outfit.get("look_name", "After Hours"), className="ad-look-name")], className="ad-look-intro"),
             html.Div(className="yn-look-cards-grid", children=cards_ui),
             html.Div(
                 className="yn-look-tags-row",
@@ -3234,6 +3743,21 @@ def _build_spotify_controls_ui(venue_id, playlist, saved_state=None, url_search=
 
 
 # Callback J: Render Dedicated Your Night Experience
+def _ad_card_address(row, neighborhood, borough):
+    def clean(key):
+        value = row.get(key)
+        return "" if value is None or pd.isna(value) or str(value).strip().lower() in ("", "nan", "none", "unknown", "unavailable") else str(value).strip()
+    for key in ("full_address", "street_address", "address", "formatted_address", "addr:full"):
+        value = clean(key)
+        if value and any(ch.isdigit() for ch in value):
+            return value
+    number = clean("addr:housenumber") or clean("addr_housenumber") or clean("house_number")
+    street = clean("addr:street") or clean("addr_street") or clean("street")
+    if number and street:
+        return f"{number} {street}, {neighborhood}, {borough}"
+    return ""
+
+
 @app.callback(
     Output("your-night-content", "children"),
     Input("your-night-selection-store", "data"),
@@ -3244,10 +3768,30 @@ def _build_spotify_controls_ui(venue_id, playlist, saved_state=None, url_search=
     State("your-night-outfit-store", "data"),
     State("your-night-playlist-store", "data"),
     State("your-night-spotify-save-store", "data"),
+    State("active-tab-store", "data"),
+    State("your-night-content", "children"),
+    State("favorites-store", "data"),
     prevent_initial_call=False
 )
-def render_your_night(selection_data, starting_location, url_search=None, itinerary_state=None, comparison_data=None, outfit_style="gender_neutral", playlist_state=None, saved_spotify_state=None):
+def render_your_night(selection_data, starting_location, url_search=None, itinerary_state=None, comparison_data=None, outfit_style="gender_neutral", playlist_state=None, saved_spotify_state=None, active_tab=None, existing_yn_children=None, favorite_ids=None):
+    triggered_props = {t.get("prop_id") for t in (ctx.triggered or [])}
+    has_rendered_yn = isinstance(existing_yn_children, list) and len(existing_yn_children) > 1
+    if triggered_props == {"plan-night-location-store.data"} and active_tab != "your_night" and has_rendered_yn:
+        return no_update
     if not selection_data or not selection_data.get("venue_id"):
+        # Recover a valid deep link even if the session store has not hydrated.
+        q = urllib.parse.parse_qs((url_search or "").lstrip("?"))
+        vid = q.get("night", [""])[0]
+        if vid:
+            pv = q.get("vibe", ["social_lively"])[0]
+            if pv not in dl.PRIMARY_VIBES:
+                pv = "social_lively"
+            allowed = {t["id"] for t in dl.TARGET_10_OPTIONAL_TAGS}
+            selection_data = {"venue_id": vid, "primary_vibe": pv,
+                              "optional_prefs": [x for x in q.get("prefs", [""])[0].split(",") if x in allowed]}
+    if not selection_data or not selection_data.get("venue_id"):
+        if ctx.triggered_id == "plan-night-location-store":
+            return no_update
         return html.Div(
             className="yn-empty-state",
             children=[
@@ -3277,12 +3821,26 @@ def render_your_night(selection_data, starting_location, url_search=None, itiner
     img_info = venue_image_service.resolve_venue_image(row, category_color=cat_color)
     if img_info["url"]:
         hero_media = html.Div(
-            className="yn-hero-media-wrap",
             children=[
-                html.Img(src=img_info["url"], alt=venue_name, className="yn-hero-photo"),
-                html.Span(
-                    img_info["caption"],
-                    className="yn-photo-badge yn-photo-badge-authentic" if img_info["is_authentic"] else "yn-photo-badge"
+                html.Div(
+                    className="yn-hero-media-wrap",
+                    children=[
+                        html.Img(
+                            src=img_info["url"],
+                            alt=venue_name if img_info["is_authentic"] else "Representative venue atmosphere",
+                            className="yn-hero-photo"
+                        )
+                    ]
+                ),
+                html.Div(
+                    "Authentic venue photo" if img_info["is_authentic"] else "AI-generated atmosphere preview",
+                    style={
+                        "fontSize": "11px",
+                        "color": "#9696A3",
+                        "textAlign": "right",
+                        "marginTop": "8px",
+                        "lineHeight": "1.4"
+                    }
                 )
             ]
         )
@@ -3292,7 +3850,8 @@ def render_your_night(selection_data, starting_location, url_search=None, itiner
             style={"borderColor": f"{cat_color}55", "background": f"radial-gradient(circle at 30% 30%, {cat_color}33, #130B20 75%)"},
             children=[
                 svg_icon(img_info["icon"], "yn-hero-artwork-icon"),
-                html.Span(category, className="yn-hero-artwork-label", style={"color": cat_color})
+                html.Span(category, className="yn-hero-artwork-label", style={"color": cat_color}),
+                html.Span("Representative imagery", className="yn-representative-label")
             ]
         )
 
@@ -3335,12 +3894,14 @@ def render_your_night(selection_data, starting_location, url_search=None, itiner
         directions_ui = html.P("Set a starting location on the Recommendations page to enable live Subway and Driving directions.", className="yn-muted-note")
 
     # Generate personalized outfit recommendation
-    saved_style = outfit_style if outfit_style in outfit_service.VALID_STYLING_PREFERENCES else "gender_neutral"
+    saved_style = outfit_style.get("style") if isinstance(outfit_style, dict) else outfit_style
+    saved_style = saved_style if saved_style in outfit_service.VALID_STYLING_PREFERENCES else "gender_neutral"
     outfit = outfit_service.generate_outfit(
         row,
         primary_vibe=pv_id,
         optional_prefs=opt_ids,
         styling_preference=saved_style,
+        variation=outfit_style.get("variation", 0) if isinstance(outfit_style, dict) and outfit_style.get("venue_id") == venue_id else 0,
     )
 
     desc_raw = str(row.get("description", "")).strip()
@@ -3349,6 +3910,10 @@ def render_your_night(selection_data, starting_location, url_search=None, itiner
 
     saved_date = itinerary_state.get("date") if isinstance(itinerary_state, dict) else None
     saved_time = itinerary_state.get("target_arrival") if isinstance(itinerary_state, dict) else None
+    if selection_data.get("shared_date"):
+        saved_date = selection_data["shared_date"]
+    if selection_data.get("shared_arrival"):
+        saved_time = selection_data["shared_arrival"]
     venue_comp = comparison_data.get(venue_id) if isinstance(comparison_data, dict) else None
     itin = itinerary_service.generate_itinerary(
         row,
@@ -3364,13 +3929,34 @@ def render_your_night(selection_data, starting_location, url_search=None, itiner
         row, primary_vibe=pv_id, optional_prefs=opt_ids, seed=0
     )
 
+    venue_addr = _ad_card_address(row, neighborhood, borough)
+    display_address = venue_addr if venue_addr else f"{neighborhood}, {borough}"
+    dest_query = urllib.parse.quote(f"{venue_name}, {display_address}")
+    standalone_directions_url = f"https://www.google.com/maps/search/?api=1&query={dest_query}"
+
+    start_lbl = ""
+    if is_origin_resolved and starting_location.get("display_label"):
+        start_lbl = starting_location["display_label"]
+
     return [
         # Top Action Bar
         html.Div(
             className="yn-topbar",
             children=[
                 html.Button("← Change Venue", id="your-night-change-btn", type="button", className="yn-change-btn"),
-                html.A(ext_label, href=ext_url, target="_blank", rel="noopener noreferrer", className="btn-neon")
+                html.Div(
+                    style={"display": "flex", "alignItems": "center", "gap": "10px", "flexWrap": "wrap"},
+                    children=[
+                        html.Button(
+                            [html.Span(className="fav-heart-icon"), html.Span("Saved" if venue_id in [str(x) for x in (favorite_ids or [])] else "Save Venue", className="fav-yn-label")],
+                            id={"type": "btn-fav-venue", "index": f"yn:{venue_id}"},
+                            type="button",
+                            className="yn-change-btn btn-fav-yn" + (" is-saved" if venue_id in [str(x) for x in (favorite_ids or [])] else ""),
+                            **{"data-fav-vid": str(venue_id)},
+                        ),
+                        html.A(ext_label, href=ext_url, target="_blank", rel="noopener noreferrer", className="btn-neon"),
+                    ],
+                ),
             ]
         ),
         # Immersive Hero Section
@@ -3381,7 +3967,8 @@ def render_your_night(selection_data, starting_location, url_search=None, itiner
                     className="yn-hero-left",
                     children=[
                         html.Div("YOUR NIGHT IS SET", className="yn-hero-eyebrow"),
-                        html.H2(f"Tonight, you're going to {venue_name}.", className="yn-hero-title"),
+                        html.Div("Tonight, you're going to", className="yn-hero-intro"),
+                        html.H2(venue_name, className="yn-hero-title"),
                         html.Div(
                             className="yn-hero-meta",
                             children=[
@@ -3502,6 +4089,12 @@ def render_your_night(selection_data, starting_location, url_search=None, itiner
                             value=saved_style,
                             className="yn-look-style-pills",
                             inline=True
+                        ),
+                        html.Button(
+                            "Switch Up My Look",
+                            id="ad-look-shuffle",
+                            n_clicks=0,
+                            className="ad-look-shuffle"
                         )
                     ]
                 ),
@@ -3524,9 +4117,14 @@ def render_your_night(selection_data, starting_location, url_search=None, itiner
                         html.Div(
                             className="yn-mix-actions",
                             children=[
-                                html.Div(
-                                    id="your-night-spotify-controls",
-                                    children=_build_spotify_controls_ui(venue_id, playlist, saved_spotify_state, url_search)
+                                dcc.Loading(
+                                    type="circle",
+                                    color="#1ED760",
+                                    delay_show=0,
+                                    children=html.Div(
+                                        id="your-night-spotify-controls",
+                                        children=_build_spotify_controls_ui(venue_id, playlist, saved_spotify_state, url_search)
+                                    )
                                 ),
                                 html.Button(
                                     [svg_icon("surprise_me", "ad-icon-reset"), "Regenerate Mix"],
@@ -3545,27 +4143,103 @@ def render_your_night(selection_data, starting_location, url_search=None, itiner
         html.Div(
             className="yn-modules-grid",
             children=[
+                # Card 1: Before You Go
                 html.Div(
-                    className="yn-module-card",
+                    className="yn-module-card yn-card-before-go",
                     children=[
-                        html.H4("Know Before You Go", className="yn-module-title"),
-                        html.P(desc_raw if has_real_desc else f"{category} in {neighborhood}, {borough}.", className="yn-module-body"),
-                        html.P(f"Pricing: {est_str} ({conf_label})" if has_est else "Pricing: Unavailable", className="yn-muted-note")
+                        html.H4("Before You Go", className="yn-module-title"),
+                        html.Div(
+                            className="yn-price-standalone-box",
+                            children=[
+                                html.Div("ESTIMATED SPEND", className="yn-price-standalone-label"),
+                                html.Div(
+                                    est_str if has_est else "Unavailable",
+                                    className="yn-price-standalone-val" if has_est else "yn-price-standalone-val yn-price-standalone-muted"
+                                ),
+                                html.Div(
+                                    f"{conf_label} • admission + 2 drinks" if has_est else "Pricing varies by event & date",
+                                    className="yn-price-standalone-sub"
+                                )
+                            ]
+                        ),
+                        html.P(desc_raw if has_real_desc else f"{category} in {neighborhood}, {borough}.", className="yn-module-body")
                     ]
                 ),
+                # Card 2: Getting There
                 html.Div(
-                    className="yn-module-card",
+                    className="yn-module-card yn-card-getting-there",
                     children=[
                         html.H4("Getting There", className="yn-module-title"),
-                        directions_ui
+                        html.Div(
+                            className="yn-venue-address-block",
+                            children=[
+                                html.Div(venue_name, className="yn-venue-name-bold"),
+                                html.Div([svg_icon("map_pin", "yn-address-pin-icon"), display_address], className="yn-venue-address-line")
+                            ]
+                        ),
+                        *(
+                            [html.Div(f"Departing from {start_lbl}", className="yn-departing-from-line")]
+                            if (is_origin_resolved and start_lbl) else []
+                        ),
+                        html.Div(
+                            className="yn-directions-actions",
+                            children=[
+                                *(
+                                    [directions_ui] if is_origin_resolved else [
+                                        html.A(
+                                            [svg_icon("compass", "ad-icon-white"), "Get Directions"],
+                                            href=standalone_directions_url,
+                                            target="_blank",
+                                            rel="noopener noreferrer",
+                                            className="btn-direction btn-transit"
+                                        )
+                                    ]
+                                )
+                            ]
+                        )
                     ]
                 ),
+                # Card 3: Share Your Night
                 html.Div(
-                    className="yn-module-card",
+                    className="yn-module-card yn-card-share-night",
                     children=[
                         html.H4("Share Your Night", className="yn-module-title"),
-                        html.P("Send your finalized night plan to friends.", className="yn-module-body"),
-                        html.Span("Upcoming: Shareable night card & invite link.", className="yn-upcoming-badge")
+                        html.P("Good nights are better together.", className="yn-module-body yn-share-body"),
+                        html.Div(
+                            className="ad-share-actions yn-share-actions-layout",
+                            children=[
+                                html.Button(
+                                    [svg_icon("share", "ad-icon-white"), "Share Night"],
+                                    type="button",
+                                    className="btn-share-primary",
+                                    **{"data-ad-share": "native"}
+                                ),
+                                html.Div(
+                                    className="yn-share-secondary-row",
+                                    children=[
+                                        html.Button(
+                                            [svg_icon("bookmark", "ad-icon-subtle"), "Copy Link"],
+                                            type="button",
+                                            className="btn-share-secondary",
+                                            **{"data-ad-share": "copy"}
+                                        ),
+                                        html.Button(
+                                            [svg_icon("download", "ad-icon-subtle"), "Save Card"],
+                                            type="button",
+                                            className="btn-share-secondary",
+                                            **{"data-ad-share": "png"}
+                                        )
+                                    ]
+                                )
+                            ],
+                            **{
+                                "data-venue": venue_id,
+                                "data-vibe": pv_id,
+                                "data-prefs": ",".join(opt_ids),
+                                "data-address": venue_addr if venue_addr else display_address
+                            }
+                        ),
+                        html.P("", role="status", className="ad-share-status")
                     ]
                 )
             ]
@@ -3577,13 +4251,15 @@ def render_your_night(selection_data, starting_location, url_search=None, itiner
 @app.callback(
     Output("your-night-itinerary-timeline", "children"),
     Output("your-night-itinerary-store", "data"),
-    Input("your-night-itinerary-date", "date"),
-    Input("your-night-itinerary-time", "value"),
-    Input("travel-comparison-store", "data"),
+    Input("your-night-itinerary-date", "date", allow_optional=True),
+    Input("your-night-itinerary-time", "value", allow_optional=True),
+    State("travel-comparison-store", "data"),
     State("your-night-selection-store", "data"),
     prevent_initial_call=True
 )
 def update_your_night_itinerary(target_date, target_time, comparison_data, selection_data):
+    if not target_date or not target_time:
+        return no_update, no_update
     if not selection_data or not selection_data.get("venue_id"):
         return no_update, no_update
     venue_id = str(selection_data["venue_id"])
@@ -3608,10 +4284,12 @@ def update_your_night_itinerary(target_date, target_time, comparison_data, selec
     Output("your-night-outfit-body", "children"),
     Output("your-night-outfit-store", "data"),
     Input("your-night-outfit-style-radio", "value"),
+    Input("ad-look-shuffle", "n_clicks"),
+    State("your-night-outfit-store", "data"),
     State("your-night-selection-store", "data"),
     prevent_initial_call=True
 )
-def update_your_night_outfit(styling_pref, selection_data):
+def update_your_night_outfit(styling_pref, shuffle_clicks, previous, selection_data):
     if not selection_data or not selection_data.get("venue_id"):
         return no_update, no_update
     venue_id = str(selection_data["venue_id"])
@@ -3624,8 +4302,9 @@ def update_your_night_outfit(styling_pref, selection_data):
         primary_vibe=selection_data.get("primary_vibe", "dance_party"),
         optional_prefs=selection_data.get("optional_prefs") or [],
         styling_preference=styling_pref or "gender_neutral",
+        variation=(int(previous.get("variation", 0)) + 1) % 2 if ctx.triggered_id == "ad-look-shuffle" and isinstance(previous, dict) and previous.get("venue_id") == venue_id else (1 if ctx.triggered_id == "ad-look-shuffle" else 0),
     )
-    return _build_outfit_body_ui(outfit), outfit["styling_preference"]
+    return _build_outfit_body_ui(outfit), {"style": outfit["styling_preference"], "variation": outfit["variation"], "venue_id": venue_id}
 
 
 # Callback M: Regenerate AfterDark Mix Playlist (Controlled Variation)
@@ -3745,5 +4424,196 @@ def save_mix_to_spotify(n_clicks, selection_data, playlist_state, saved_state):
 # -----------------------------------------------------------------------------
 # 8. LOCAL DEVELOPMENT RUNNER
 # -----------------------------------------------------------------------------
+
+
+# AfterDark Explore venue selection
+@app.callback(
+    Output("overview-selected-venue", "children"),
+    Output("overview-selected-venue", "style"),
+    Input("overview-map", "clickData"),
+    Input("overview-borough-filter", "value"),
+    Input("overview-category-filter", "value"),
+    Input("overview-neighborhood-filter", "value"),
+    Input("overview-search-input", "value"),
+    prevent_initial_call=True
+)
+def preview_overview_venue(click_data, borough, category, neighborhood, search):
+    hidden = {"display": "none"}
+
+    if ctx.triggered_id != "overview-map":
+        return [], hidden
+
+    if not click_data or not click_data.get("points"):
+        return [], hidden
+
+    custom = click_data["points"][0].get("customdata")
+
+    if not custom or len(custom) < 2:
+        return [], hidden
+
+    venue_id = str(custom[1])
+
+    match = df_recs[df_recs["id"].astype(str) == venue_id]
+
+    if match.empty:
+        return html.Div(
+            "Night planning is unavailable for this venue.",
+            className="ad-explore-preview"
+        ), {"display": "block"}
+
+    row = match.iloc[0]
+    name = str(row.get("name", "Selected Venue"))
+    category = str(row.get("primary_category", "Nightlife"))
+    neighborhood = str(row.get("neighborhood", ""))
+    borough = str(row.get("borough", ""))
+
+    return html.Div(
+        className="ad-explore-preview",
+        children=[
+            html.Div([
+                html.Div(
+                    "EXPLORE NYC / SELECTED VENUE",
+                    className="ad-explore-eyebrow"
+                ),
+                html.H3(name, className="ad-explore-name"),
+                html.Div(
+                    f"{category} | {neighborhood}, {borough}",
+                    className="ad-explore-meta"
+                )
+            ]),
+            html.Button(
+                "Make This My Night",
+                id={"type": "btn-make-my-night", "index": "explore:" + venue_id},
+                type="button",
+                className="btn-make-my-night"
+            )
+        ]
+    ), {"display": "block"}
+
+
+auth_service.register_auth_callbacks(app, df_recs=df_recs, venue_image_service=venue_image_service)
+
+
+@app.callback(
+    Output("favorites-store", "data"),
+    Output("favorites-guest-toast", "children"),
+    Output("favorites-guest-toast", "style"),
+    Input("auth-session-store", "data"),
+    Input({"type": "btn-fav-venue", "index": dash.ALL}, "n_clicks"),
+    Input("fav-toast-close-btn", "n_clicks", allow_optional=True),
+    State("favorites-store", "data"),
+    prevent_initial_call=False,
+)
+def sync_and_toggle_favorites(session_data, fav_clicks, toast_close_clicks, current_favs):
+    trig = ctx.triggered_id
+    hide_toast = {"display": "none"}
+
+    if trig == "fav-toast-close-btn":
+        return no_update, no_update, hide_toast
+
+    if trig == "auth-session-store" or trig is None:
+        if not session_data:
+            return None, no_update, hide_toast
+        ok, ids, _ = favorites_service.fetch_user_favorites(session_data)
+        if not ok:
+            return ([] if current_favs is None else no_update), no_update, hide_toast
+        return ids, no_update, hide_toast
+
+    if isinstance(trig, dict) and trig.get("type") == "btn-fav-venue":
+        if not ctx.triggered or not ctx.triggered[0].get("value"):
+            return no_update, no_update, hide_toast
+        raw_idx = str(trig.get("index", ""))
+        vid = raw_idx.split(":", 1)[1] if ":" in raw_idx else raw_idx
+
+        if not session_data or not session_data.get("access_token"):
+            toast_ui = html.Div(
+                className="fav-guest-toast-inner",
+                children=[
+                    html.Span("Sign in or create an account to save venues to your Favorites."),
+                    html.Button("✕", id="fav-toast-close-btn", type="button", className="fav-toast-close"),
+                ],
+            )
+            return no_update, toast_ui, {"display": "flex"}
+
+        ok, _is_saved, updated_ids, msg = favorites_service.toggle_favorite(session_data, vid, current_favs=current_favs)
+        if ok:
+            return updated_ids, no_update, hide_toast
+        err_toast = html.Div(
+            className="fav-guest-toast-inner",
+            children=[
+                html.Span(msg or "Could not update Favorites. Please try again."),
+                html.Button("✕", id="fav-toast-close-btn", type="button", className="fav-toast-close"),
+            ],
+        )
+        return list(current_favs or []), err_toast, {"display": "flex"}
+
+    return no_update, no_update, hide_toast
+
+
+app.clientside_callback(
+    """
+    function(favIds) {
+        const saved = new Set((favIds || []).map(String));
+        window.__adFavSet = saved;
+        document.querySelectorAll('[data-fav-vid]').forEach(btn => {
+            btn.removeAttribute('data-fav-pending');
+        });
+        if (window.__adSyncFavHearts) {
+            window.__adSyncFavHearts(saved);
+        }
+        return Date.now();
+    }
+    """,
+    Output("favorites-sync-dummy-store", "data"),
+    Input("favorites-store", "data"),
+    Input("your-night-content", "children"),
+)
+
+
+app.clientside_callback(
+    """
+    function(locationData, recsChildren) {
+        var resolved = Boolean(
+            locationData &&
+            locationData.validation_status === 'valid' &&
+            locationData.resolved_coords &&
+            locationData.resolved_coords.lat !== undefined &&
+            locationData.resolved_coords.lon !== undefined
+        );
+        var oLat = resolved ? locationData.resolved_coords.lat : null;
+        var oLon = resolved ? locationData.resolved_coords.lon : null;
+        var startLabel = (locationData && locationData.display_label) ? locationData.display_label : 'starting point';
+        var disabledMsg = (locationData && locationData.message) ? locationData.message : 'Choose a starting location above to get directions.';
+
+        document.querySelectorAll('.rec-directions-row[data-vlat][data-vlon]').forEach(function(row) {
+            var vLat = row.getAttribute('data-vlat');
+            var vLon = row.getAttribute('data-vlon');
+            row.querySelectorAll('a[data-dir-mode]').forEach(function(a) {
+                var mode = a.getAttribute('data-dir-mode');
+                if (resolved) {
+                    var url = 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(oLat + ',' + oLon) + '&destination=' + encodeURIComponent(vLat + ',' + vLon) + '&travelmode=' + mode;
+                    a.setAttribute('href', url);
+                    a.setAttribute('target', '_blank');
+                    a.setAttribute('rel', 'noopener noreferrer');
+                    a.removeAttribute('aria-disabled');
+                    a.className = 'btn-direction ' + (mode === 'transit' ? 'btn-transit' : 'btn-driving');
+                    a.setAttribute('title', 'Open Google Maps ' + mode + ' directions from ' + startLabel);
+                } else {
+                    a.setAttribute('href', '#');
+                    a.removeAttribute('target');
+                    a.setAttribute('aria-disabled', 'true');
+                    a.className = 'btn-direction btn-direction-disabled';
+                    a.setAttribute('title', disabledMsg);
+                }
+            });
+        });
+        return window.dash_clientside.no_update;
+    }
+    """,
+    Output("location-cards-sync-dummy", "children"),
+    Input("plan-night-location-store", "data"),
+    Input("recs-cards-container", "children"),
+)
+
 if __name__ == "__main__":
     app.run(debug=True, port=8050)

@@ -1,0 +1,90 @@
+﻿/* AFTERDARK - Discovery experience */
+
+/* Preference tags */
+.vibe-cards-grid ~ div button,
+button:has(.optional-tag-icon) {
+    transition: background-color 180ms ease,
+                border-color 180ms ease,
+                color 180ms ease;
+}
+
+/* Recommendation typography */
+.rec-location {
+    color: #a1a1ad !important;
+    font-size: 13px !important;
+    letter-spacing: 0 !important;
+}
+
+.rec-vibes-row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 7px !important;
+}
+
+.rec-vibes-row .vibe-tag-pill {
+    background: #24242c !important;
+    border: 1px solid #34343e !important;
+    color: #d0d0da !important;
+    border-radius: 20px !important;
+    padding: 5px 10px !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    box-shadow: none !important;
+}
+
+/* Recommendation cards */
+[class~="rec-card"] {
+    background: #18181f !important;
+    border: 1px solid #303038 !important;
+    border-radius: 18px !important;
+    box-shadow: none !important;
+    transition: border-color 180ms ease,
+                box-shadow 180ms ease !important;
+}
+
+@media (hover: hover) {
+    [class~="rec-card"]:hover {
+        border-color: #625078 !important;
+        box-shadow: 0 8px 24px rgba(0,0,0,.18) !important;
+    }
+}
+
+.rec-card h3,
+.rec-card .rec-name,
+.rec-card .rec-title {
+    font-size: 23px !important;
+    font-weight: 750 !important;
+    letter-spacing: -.7px !important;
+    color: #f5f5f7 !important;
+}
+
+/* Remove excessive badge glow */
+.rec-card [class*="badge"],
+.rec-card [class*="rank"] {
+    box-shadow: none !important;
+}
+
+/* Starting location */
+[class~="plan-night-card"],
+[class~="plan-night-panel"],
+[class~="starting-location-panel"] {
+    background: #18181f !important;
+    border: 1px solid #303038 !important;
+    border-radius: 18px !important;
+    padding: 20px !important;
+    box-shadow: none !important;
+}
+
+/* Secondary controls */
+.btn-clear-location {
+    background: #24242c !important;
+    border: 1px solid #36363e !important;
+    color: #d0d0da !important;
+    border-radius: 10px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rec-card {
+        transition: none !important;
+    }
+}

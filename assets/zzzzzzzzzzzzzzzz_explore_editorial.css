@@ -1,0 +1,223 @@
+﻿
+/* AFTERDARK - Explore NYC editorial refresh */
+
+/* KPI cards */
+#page-overview-container .kpi-card {
+    background: #19191F !important;
+    border: 1px solid #34313C !important;
+    border-radius: 16px !important;
+    box-shadow: none !important;
+}
+
+#page-overview-container .kpi-card::before {
+    background: #8061B5 !important;
+    width: 3px !important;
+    opacity: 0.65 !important;
+}
+
+#page-overview-container .kpi-card.green::before {
+    background: #B4FF50 !important;
+}
+
+#page-overview-container .kpi-value {
+    color: #F5F5F7 !important;
+}
+
+#page-overview-container .kpi-label {
+    color: #B5B3BE !important;
+}
+
+#page-overview-container .kpi-badge {
+    background: rgba(167,139,250,0.09) !important;
+    color: #B69AF5 !important;
+    border: none !important;
+}
+
+#page-overview-container .kpi-badge.green {
+    background: rgba(180,255,80,0.09) !important;
+    color: #B4FF50 !important;
+}
+
+/* Filter toolbar */
+#page-overview-container .overview-filter-row {
+    background: #19191F !important;
+    border: 1px solid #34313C !important;
+    box-shadow: none !important;
+}
+
+#page-overview-container .filter-label {
+    color: #AAA7B4 !important;
+    letter-spacing: 0.7px !important;
+}
+
+#page-overview-container .Select-control,
+#page-overview-container .dash-dropdown .Select-control {
+    background: #211E29 !important;
+    border: 1px solid #514363 !important;
+    box-shadow: none !important;
+}
+
+#page-overview-container .Select-control:hover {
+    border-color: #9674C8 !important;
+}
+
+#page-overview-container .Select-menu-outer {
+    background: #211E29 !important;
+    border-color: #514363 !important;
+}
+
+#page-overview-container .Select-arrow {
+    border-top-color: #B69AF5 !important;
+}
+
+#page-overview-container .Select-value-label {
+    color: #F1EFF5 !important;
+}
+
+#page-overview-container #overview-search-input {
+    background: #222228 !important;
+    border: 1px solid #383640 !important;
+    box-shadow: none !important;
+}
+
+#page-overview-container #overview-search-input:focus {
+    border-color: #9674C8 !important;
+}
+
+/* Reset filters - secondary purple action */
+#page-overview-container #overview-reset-btn {
+    background: rgba(167,139,250,0.06) !important;
+    color: #B69AF5 !important;
+    border: 1px solid #514363 !important;
+    box-shadow: none !important;
+}
+
+#page-overview-container #overview-reset-btn:hover {
+    background: rgba(167,139,250,0.15) !important;
+    border-color: #9674C8 !important;
+}
+
+/* Selected venue preview */
+#page-overview-container .ad-explore-preview {
+    background: #19191F !important;
+    border: 1px solid #3C3547 !important;
+    box-shadow: none !important;
+}
+
+#page-overview-container .ad-explore-eyebrow {
+    color: #B69AF5 !important;
+}
+
+#page-overview-container .ad-explore-name {
+    color: #F5F5F7 !important;
+}
+
+#page-overview-container .ad-explore-meta {
+    color: #A5A3AF !important;
+}
+
+/* Primary lime action */
+#page-overview-container .ad-explore-preview .btn-make-my-night {
+    background: #B4FF50 !important;
+    color: #141810 !important;
+    border: 1px solid #B4FF50 !important;
+    border-radius: 10px !important;
+    font-weight: 750 !important;
+    box-shadow: none !important;
+    transition: background 180ms ease, box-shadow 180ms ease !important;
+}
+
+#page-overview-container .ad-explore-preview .btn-make-my-night:hover {
+    background: #C7FF80 !important;
+    border-color: #C7FF80 !important;
+    box-shadow: 0 0 18px rgba(180,255,80,0.12) !important;
+}
+
+/* Map and chart containers */
+#page-overview-container .map-card,
+#page-overview-container .chart-card {
+    background: #19191F !important;
+    border: 1px solid #34313C !important;
+    box-shadow: none !important;
+}
+
+#page-overview-container .map-card-header {
+    background: transparent !important;
+}
+
+#page-overview-container #overview-map-count-badge {
+    background: rgba(180,255,80,0.09) !important;
+    color: #B4FF50 !important;
+    border: none !important;
+}
+
+/* Muted plum map tooltip */
+#page-overview-container .hoverlayer .hovertext path {
+    fill: #211C2B !important;
+    stroke: #8061B5 !important;
+}
+
+
+/* Remove nested search input border */
+#page-overview-container #overview-search-input {
+    background: transparent !important;
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+#page-overview-container #overview-search-input:focus {
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+
+#page-overview-container .chart-card {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+#overview-neighborhood-chart {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+}
+
+
+/* Explore NYC - fix chart grid overflow */
+
+#page-overview-container .two-col-layout {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 20px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+}
+
+#page-overview-container .two-col-layout > .dash-card {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+}
+
+#page-overview-container .two-col-layout .dash-graph,
+#page-overview-container .two-col-layout .js-plotly-plot,
+#page-overview-container .two-col-layout .plot-container,
+#page-overview-container .two-col-layout .svg-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+}
+
+@media (max-width: 1024px) {
+    #page-overview-container .two-col-layout {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
+

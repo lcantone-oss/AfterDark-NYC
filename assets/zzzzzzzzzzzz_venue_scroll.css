@@ -1,0 +1,13 @@
+﻿@media (min-width: 1100px) {
+    #page-recs-container #recs-cards-container.recs-grid {
+        height: 72vh !important;
+        max-height: 72vh !important;
+        min-height: 0 !important;
+        overflow: hidden auto !important;
+        overscroll-behavior: contain !important;
+        align-content: start !important;
+        padding: 3px 10px 8px 3px !important;
+        scrollbar-width: thin !important;
+        scrollbar-color: #42424d transparent !important;
+    }
+}

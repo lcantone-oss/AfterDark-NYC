@@ -12,6 +12,24 @@ import unicodedata
 from urllib.parse import urlencode
 import requests
 
+# AfterDark Spotify performance
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from collections import OrderedDict
+
+_search_workers = ThreadPoolExecutor(max_workers=4)
+_search_local = threading.local()
+_track_cache = OrderedDict()
+_cache_lock = threading.Lock()
+_CACHE_TTL = 3600
+
+def _search_session():
+    if not hasattr(_search_local, "session"):
+        _search_local.session = requests.Session()
+    return _search_local.session
+
+
+
 
 SPOTIFY_AUTHORIZE_URL = "https://accounts.spotify.com/authorize"
 SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token"
@@ -26,7 +44,7 @@ def get_spotify_config():
     return {
         "client_id": os.environ.get("SPOTIFY_CLIENT_ID", "").strip(),
         "client_secret": os.environ.get("SPOTIFY_CLIENT_SECRET", "").strip(),
-        "redirect_uri": os.environ.get("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8050/spotify/callback").strip(),
+        "redirect_uri": os.environ.get("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8053/spotify/callback").strip(),
     }
 
 
@@ -163,7 +181,7 @@ def _is_valid_track_match(item, target_title, target_artist):
     return True
 
 
-def search_spotify_track(access_token, title, artist):
+def _search_spotify_track_uncached(access_token, title, artist):
     """Searches Spotify /v1/search and validates the best matching track URI."""
     headers = {"Authorization": f"Bearer {access_token}"}
     clean_artist = str(artist).split(",")[0].strip()
@@ -173,7 +191,7 @@ def search_spotify_track(access_token, title, artist):
     ]
     for q in queries:
         try:
-            resp = requests.get(
+            resp = _search_session().get(
                 f"{SPOTIFY_API_BASE}/search",
                 headers=headers,
                 params={"q": q, "type": "track", "limit": 5},
@@ -195,6 +213,33 @@ def search_spotify_track(access_token, title, artist):
         except requests.RequestException:
             return None, "Network error while searching Spotify tracks."
     return None, None
+
+
+
+def search_spotify_track(access_token, title, artist):
+    import hashlib
+
+    token_key = hashlib.sha256(access_token.encode()).hexdigest()
+    key = (token_key, str(title), str(artist))
+
+    with _cache_lock:
+        cached = _track_cache.get(key)
+        if cached and time.monotonic() - cached[1] < _CACHE_TTL:
+            _track_cache.move_to_end(key)
+            return cached[0], None
+
+    uri, err = _search_spotify_track_uncached(
+        access_token, title, artist
+    )
+
+    if uri and not err:
+        with _cache_lock:
+            _track_cache[key] = (uri, time.monotonic())
+            _track_cache.move_to_end(key)
+            while len(_track_cache) > 3000:
+                _track_cache.popitem(last=False)
+
+    return uri, err
 
 
 def _extract_error_detail(resp):
@@ -229,10 +274,28 @@ def create_and_populate_playlist(access_token, playlist_dict, existing_playlist_
     seen_uris = set()
     unmatched = []
 
-    for tr in playlist_dict["tracks"]:
+    tracks = playlist_dict["tracks"]
+    search_started = time.monotonic()
+
+    def resolve_track(tr):
+        return search_spotify_track(
+            access_token,
+            tr.get("title", ""),
+            tr.get("artist", "")
+        )
+
+    def resolve_batches():
+        for offset in range(0, len(tracks), 4):
+            batch = tracks[offset:offset + 4]
+            results = list(_search_workers.map(resolve_track, batch))
+            for tr, result in zip(batch, results):
+                yield tr, result
+            if any(err for _, err in results):
+                return
+
+    for tr, (uri, err) in resolve_batches():
         title = tr.get("title", "")
         artist = tr.get("artist", "")
-        uri, err = search_spotify_track(access_token, title, artist)
         if err:
             return {
                 "ok": False,
@@ -249,6 +312,8 @@ def create_and_populate_playlist(access_token, playlist_dict, existing_playlist_
             matched_uris.append(uri)
         elif not uri:
             unmatched.append(f"{title} — {artist}")
+
+    print(f"[Spotify] Track matching completed in {time.monotonic() - search_started:.2f}s", flush=True)
 
     if not matched_uris:
         return {
@@ -302,9 +367,38 @@ def create_and_populate_playlist(access_token, playlist_dict, existing_playlist_
                     timeout=8,
                 )
 
+        def _read_playlist_items(pl_id):
+            vr = requests.get(
+                f"{SPOTIFY_API_BASE}/playlists/{pl_id}/items",
+                headers={"Authorization": f"Bearer {access_token}"},
+                params={"limit": 100},
+                timeout=8,
+            )
+            if vr.status_code != 200:
+                return None, []
+            vj = vr.json()
+            v_items = vj.get("items") if isinstance(vj.get("items"), list) else []
+            v_uris = []
+            for it in v_items:
+                tr_obj = (it.get("track") or it.get("item")) if isinstance(it, dict) else None
+                if isinstance(tr_obj, dict) and tr_obj.get("uri"):
+                    v_uris.append(tr_obj["uri"])
+            cnt = int(vj["total"]) if "total" in vj else len(v_items)
+            return cnt, v_uris
+
+        # When retrying with an existing playlist, avoid re-inserting tracks already present
+        uris_to_insert = list(matched_uris)
+        if existing_playlist_id and playlist_id == existing_playlist_id:
+            pre_cnt, pre_uris = _read_playlist_items(playlist_id)
+            if pre_uris:
+                pre_set = set(pre_uris)
+                uris_to_insert = [u for u in matched_uris if u not in pre_set]
+            elif pre_cnt and pre_cnt > 0:
+                uris_to_insert = []
+
         # Insert tracks in energy-progression order using the February 2026 /items endpoint
-        for i in range(0, len(matched_uris), 100):
-            batch = matched_uris[i : i + 100]
+        for i in range(0, len(uris_to_insert), 100):
+            batch = uris_to_insert[i : i + 100]
             add_resp = requests.post(
                 f"{SPOTIFY_API_BASE}/playlists/{playlist_id}/items",
                 headers=headers,
@@ -321,19 +415,15 @@ def create_and_populate_playlist(access_token, playlist_dict, existing_playlist_
                 return {"ok": False, "error": f"Playlist created, but failed adding tracks ({_extract_error_detail(add_resp)}).", "playlist_id": playlist_id, "playlist_url": playlist_url, "generated_count": total_count, "matched_count": len(matched_uris), "unmatched": unmatched, "inserted_count": 0}
 
         # Verify inserted items via GET /v1/playlists/{playlist_id}/items
-        inserted_count = len(matched_uris)
-        verify_resp = requests.get(
-            f"{SPOTIFY_API_BASE}/playlists/{playlist_id}/items",
-            headers={"Authorization": f"Bearer {access_token}"},
-            params={"limit": 100},
-            timeout=8,
-        )
-        if verify_resp.status_code == 200:
-            v_json = verify_resp.json()
-            if "total" in v_json:
-                inserted_count = int(v_json["total"])
-            elif isinstance(v_json.get("items"), list):
-                inserted_count = len(v_json["items"])
+        # Bounded retry handles brief Spotify read-after-write eventual consistency without unconditional delays.
+        inserted_count = 0
+        for attempt, delay in enumerate((0.0, 0.35, 0.7)):
+            if delay > 0:
+                time.sleep(delay)
+            cnt, _ = _read_playlist_items(playlist_id)
+            if cnt is not None and cnt > 0:
+                inserted_count = cnt
+                break
 
         if inserted_count <= 0:
             return {

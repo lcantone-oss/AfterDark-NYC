@@ -66,6 +66,27 @@ window.dash_clientside = Object.assign({}, window.dash_clientside, {
 
 // Reset scroll position to top-left and trigger Plotly resize when switching dashboard tabs
 document.addEventListener('click', function(e) {
+    const spotifyBtn = e.target && e.target.closest && e.target.closest('a[href="/spotify/login"]');
+    if (spotifyBtn) {
+        try { sessionStorage.setItem('ad_spotify_scroll_mix', '1'); } catch (err) {}
+        document.documentElement.classList.add('ad-spotify-returning');
+        setTimeout(function() {
+            document.documentElement.classList.remove('ad-spotify-returning');
+        }, 10000);
+        return;
+    }
+    const venueBtn = e.target && e.target.closest && e.target.closest('.btn-make-my-night, .auth-fav-open-btn');
+    if (venueBtn) {
+        const content = document.getElementById('your-night-content');
+        const container = document.getElementById('page-your-night-container');
+        if (content) content.classList.add('yn-is-loading');
+        if (container) container.classList.add('yn-container-loading');
+        if (window._ynLoadingTimer) clearTimeout(window._ynLoadingTimer);
+        window._ynLoadingTimer = setTimeout(function() {
+            if (content) content.classList.remove('yn-is-loading');
+            if (container) container.classList.remove('yn-container-loading');
+        }, 8000);
+    }
     const dockBtn = e.target && e.target.closest && e.target.closest('.dock-item');
     if (dockBtn) {
         window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
@@ -139,3 +160,70 @@ document.addEventListener('click', function(e) {
         btn.classList.toggle('is-active', willOpen);
     }
 });
+
+// Force Advanced Search neighborhood dropdown (#recs-neighborhood-filter) to always open downward
+document.addEventListener('pointerdown', function(e) {
+    const trigger = e.target && e.target.closest && e.target.closest('#recs-neighborhood-filter');
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const needed = rect.bottom + 260 - window.innerHeight;
+    if (needed > 0) {
+        window.scrollBy({ top: needed, left: 0, behavior: 'instant' });
+    }
+}, true);
+
+document.addEventListener('click', function(e) {
+    const trigger = e.target && e.target.closest && e.target.closest('#recs-neighborhood-filter');
+    if (!trigger) return;
+    requestAnimationFrame(function() {
+        const menu = document.querySelector('.dash-dropdown-content[data-side="top"]');
+        if (!menu) return;
+        const wrapper = menu.closest('[data-radix-popper-content-wrapper]');
+        const rect = trigger.getBoundingClientRect();
+        if (wrapper) {
+            wrapper.style.transform = 'translate3d(' + Math.round(rect.left) + 'px, ' + Math.round(rect.bottom + window.scrollY + 4) + 'px, 0)';
+            wrapper.style.top = '0px';
+            wrapper.style.left = '0px';
+        }
+        menu.setAttribute('data-side', 'bottom');
+    });
+});
+
+// Mobile-only Insights Plotly layout adjustments (<= 767px) to prevent label/legend overlap
+(function() {
+    function applyMobileInsightsLayout() {
+        if (window.innerWidth > 767 || typeof window.Plotly === 'undefined') return;
+        const boroChart = document.querySelector('#insights-borough-chart .js-plotly-plot');
+        if (boroChart && boroChart.layout && boroChart.layout.xaxis) {
+            window.Plotly.relayout(boroChart, {
+                'margin.t': 46,
+                'margin.b': 115,
+                'margin.l': 32,
+                'margin.r': 12,
+                'xaxis.tickangle': -35,
+                'xaxis.tickfont.size': 9.5,
+                'legend.x': 0.5,
+                'legend.xanchor': 'center',
+                'legend.y': -0.34,
+                'legend.yanchor': 'top',
+                'legend.font.size': 10
+            }).catch(function() {});
+        }
+        const donutChart = document.querySelector('#insights-borough-donut .js-plotly-plot');
+        if (donutChart && donutChart.layout) {
+            window.Plotly.relayout(donutChart, {
+                'margin.l': 20,
+                'margin.r': 20,
+                'margin.t': 48,
+                'margin.b': 20
+            }).catch(function() {});
+        }
+    }
+    window.addEventListener('resize', applyMobileInsightsLayout);
+    document.addEventListener('click', function(e) {
+        if (e.target && e.target.closest && (e.target.closest('#dock-btn-insights') || e.target.closest('#insights-borough-donut'))) {
+            setTimeout(applyMobileInsightsLayout, 180);
+        }
+    });
+    setTimeout(applyMobileInsightsLayout, 600);
+})();
