@@ -1907,6 +1907,7 @@ def get_page_home():
     return html.Div(
         id="page-home-container",
         className="ad-home",
+        style={"display": "flex", "flexDirection": "column", "gap": "16px", "width": "100%", "maxWidth": "100%", "minWidth": "0"},
         children=[
             html.Div([
                 html.Div(className="ad-home-photo ad-hero-photo"),

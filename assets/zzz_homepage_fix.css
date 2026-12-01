@@ -1,4 +1,6 @@
-﻿#page-home-container.ad-home {
+#page-home-container.ad-home {
+    display: flex;
+    flex-direction: column;
     width: 100% !important;
     max-width: none !important;
     margin: 0 !important;
